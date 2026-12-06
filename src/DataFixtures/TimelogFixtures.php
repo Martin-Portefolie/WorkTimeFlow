@@ -5,24 +5,15 @@ namespace App\DataFixtures;
 use App\Entity\Timelog;
 use App\Entity\Todo;
 use App\Entity\User;
-use App\DataFixtures\TodoFixtures;
-use App\DataFixtures\UserFixtures;
 use Doctrine\Bundle\FixturesBundle\Fixture;
-use Doctrine\Persistence\ObjectManager;
 use Doctrine\Common\DataFixtures\DependentFixtureInterface;
+use Doctrine\Persistence\ObjectManager;
 
 class TimelogFixtures extends Fixture implements DependentFixtureInterface
 {
     public function load(ObjectManager $manager): void
     {
-
-        $user = $manager->getRepository(User::class)->find(2);
-        if (!$user) {
-            throw new \LogicException('User with ID 2 must exist before logging time.');
-        }
-
-
-
+        $user = $this->getReference(UserFixtures::TIMELOG_USER_REFERENCE, User::class);
 
         $timelogs = [
             ['todo_id' => 1, 'total_minutes' => 120, 'date' => '2025-02-10', 'description' => null],
@@ -62,13 +53,10 @@ class TimelogFixtures extends Fixture implements DependentFixtureInterface
         ];
 
         foreach ($timelogs as $data) {
-
-            $todo = $manager->getRepository(Todo::class)->find($data['todo_id']);
-
-            if (!$todo) {
-                throw new \LogicException("Todo with ID {$data['todo_id']} not found.");
-            }
-
+            $todo = $this->getReference(
+                TodoFixtures::TODO_REFERENCE_PREFIX . $data['todo_id'],
+                Todo::class,
+            );
 
             $timelog = new Timelog();
             $timelog->setUser($user);

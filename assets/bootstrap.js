@@ -6,6 +6,8 @@ import UserFormController from './controllers/user_form_controller.js';
 import UserListController from './controllers/user_list_controller.js';
 
 const app = startStimulusApp();
+import CellNavigationController from './controllers/cell_navigation_controller.js';
+app.register('cell-navigation', CellNavigationController);
 app.register('company-form', CompanyFormController);
 app.register('client-form', ClientFormController);
 app.register('client-list', ClientListController);

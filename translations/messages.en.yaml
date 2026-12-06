@@ -7,7 +7,19 @@ company:
     upload_error: "Could not save the logo."
     choose_logo: "Choose logo"
     logo_help: "JPG, PNG or WEBP. Max. 2 MB."
+    current_logo: "Current logo"
     rates:
+        currency: "Currency"
+        new_title: "New rate"
+        currency_default_hint: "Preselected from the default currency (%currency%). Can be changed for this rate."
+        invalid_currency: "Choose a valid currency for the rate."
+        currency_in_use: "The currency of a rate used by a project cannot be changed. Create a new rate with the desired currency."
+        prompt_name: "Rate name?"
+        prompt_value: "Hourly rate (at most two decimal places)?"
+        prompt_currency: "Currency code? Press Enter for the company default."
+        deleted: "Rate deleted."
+        add_usage: "Usage: rates:add --name=Normal --value=500 [--currency=DKK]"
+        update_usage: "Usage: rates:update <id> [--name=... --value=... --currency=DKK]"
         title: "Rates"
         name: "Name"
         value: "Value"
@@ -15,7 +27,6 @@ company:
         delete: "Delete"
         add: "Create rate"
         empty: "No rates yet."
-        value_help: "Use a dot or comma as decimal separator, with at most two decimal places."
         confirm_delete: "Delete this rate?"
         failed: "Could not save the rate. Please try again."
         expired: "Your session has expired. Reload the page and try again."
@@ -24,10 +35,11 @@ company:
         in_use: "This rate is used by a project and cannot be deleted."
         invalid_name: "Name must contain 1 to 255 characters."
         invalid_value: "Value must be between 0 and 99999999.99 with at most two decimal places."
-    currency: "Company currency"
+    currency: "Currency"
+    default_currency_title: "Default currency"
     currency_region: "Region"
     currency_replace: "Choose a regular currency"
-    currency_help: "Currency for rates and invoices. Changing it does not convert amounts."
+    currency_help: "Company default currency"
     currency_invalid: "Choose a valid currency from the selected region."
 
 dashboard:
@@ -167,3 +179,15 @@ project:
     estimated_hours: "Estimated time (hours)"
     hours_help: "0–500 hours in steps of 5. The saved estimate is preserved until you move the slider."
     calculated: "Calculated budget: %amount%. Press Save to save it."
+grid_navigation:
+    invalid_page: 'Page must be a positive integer. For example: c.l --page=2.'
+    shortcut: 'Switch between terminal and table'
+    edit: 'Edit and save cell / cancel'
+    next_page: 'Next table page'
+    toggle: 'Cell navigation on/off'
+    pagination: 'Client pages'
+    previous: 'Previous'
+    next: 'Next'
+    page: 'Page %page% of %pages%'
+    unavailable: 'Open Clients to use grid on / grid off.'
+    fullscreen: 'Toggle fullscreen'

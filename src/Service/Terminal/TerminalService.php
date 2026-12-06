@@ -247,8 +247,8 @@ final class TerminalService
                             'cmd'   => 'clients:list',
                             'alias' => 'c.l',
                             'desc'  => 'List clients',
-                            'usage' => '[limit]',
-                            'flags' => ['--q=<search>'],
+                            'usage' => '[--page=1]',
+                            'flags' => ['--q=<search>', '--page=<number>', '--limit=<1-25>'],
                         ],
                         [
                             'cmd'   => 'clients:show',

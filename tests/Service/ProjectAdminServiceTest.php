@@ -32,7 +32,7 @@ final class ProjectAdminServiceTest extends TestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())->method('persist');
         $entityManager->expects(self::once())->method('flush');
-        $client = new Client(); $rate = new Rate(); $team = new Team();
+        $client = new Client(); $rate = (new Rate())->setCurrency('DKK'); $team = new Team();
         $project = new Project();
         $this->service($entityManager, $client, $rate, $team)->save($project, $this->data());
         self::assertSame('Website', $project->getName());
@@ -49,7 +49,7 @@ final class ProjectAdminServiceTest extends TestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::never())->method('persist');
         $entityManager->expects(self::once())->method('flush');
-        $client = new Client(); $rate = new Rate(); $team = new Team();
+        $client = new Client(); $rate = (new Rate())->setCurrency('DKK'); $team = new Team();
         $project = (new Project())->setRate($rate)->addTeam($team)->setEstimatedBudget('12.00')->setEstimatedTime(50);
         (new \ReflectionProperty(Project::class, 'id'))->setValue($project, 1);
         $data = array_replace($this->data(), ['rate' => '', 'teams' => [], 'estimatedBudget' => '', 'estimatedMinutes' => '']);
@@ -85,7 +85,7 @@ final class ProjectAdminServiceTest extends TestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::never())->method('flush');
         $entityManager->expects(self::never())->method('persist');
-        $client = new Client(); $rate = new Rate(); $team = new Team();
+        $client = new Client(); $rate = (new Rate())->setCurrency('DKK'); $team = new Team();
         $project = (new Project())->setName('Original')->setClient($client)->setRate($rate)->addTeam($team);
         $data = $this->data(); $data[$field] = $value;
         try {

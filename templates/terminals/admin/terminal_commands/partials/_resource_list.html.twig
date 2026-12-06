@@ -23,8 +23,17 @@
         {% endif %}
     </div>
 
+    {% if page is defined %}
+        <div data-testid="terminal-pagination" class="flex flex-wrap gap-4 text-xs text-zinc-400" data-page="{{ page }}">
+            <span>{{ 'grid_navigation.page'|trans({'%page%': page, '%pages%': pages}) }}</span>
+            {% if previousCommand %}<span>{{ 'grid_navigation.previous'|trans }}: <code>{{ previousCommand }}</code></span>{% endif %}
+            {% if nextCommand %}<span>{{ 'grid_navigation.next'|trans }}: <code>{{ nextCommand }}</code></span>{% endif %}
+        </div>
+    {% endif %}
     <div class="overflow-x-auto rounded-xl border border-zinc-800 bg-[#0e1116]">
-        <table class="min-w-full border-collapse text-left text-xs">
+        <table data-terminal-grid class="min-w-full border-collapse text-left text-xs"
+               {% if rowUpdate is defined %}data-grid-resource="{{ resource }}" data-grid-error="{{ rowUpdate.error|trans }}"{% endif %}
+               {% if pageCycleCommand|default(null) %}data-grid-page-command="{{ pageCycleCommand }}"{% endif %}>
             <thead class="border-b border-zinc-800 bg-zinc-950/70 text-zinc-400">
             <tr>
                 {% for column in columns %}
@@ -37,17 +46,21 @@
 
             <tbody class="divide-y divide-zinc-800/80">
             {% for row in rows %}
-                <tr class="transition hover:bg-zinc-900/70">
+                <tr class="transition hover:bg-zinc-900/70"
+                    {% if rowUpdate is defined %}data-grid-id="{{ row.id }}" data-grid-update-url="{{ path(rowUpdate.route, {id: row.id}) }}" data-grid-token="{{ csrf_token(rowUpdate.tokenPrefix ~ row.id) }}"{% endif %}>
                     {% for column in columns %}
                         {% set value = row[column.key] ?? null %}
+                        {# id and calculated columns cannot be edited from the table #}
+                        {% set isReadonly = column.readonly|default(column.key == 'id') %}
 
-                        <td class="whitespace-nowrap px-3 py-2 text-zinc-300">
+                        <td {% if isReadonly %}data-grid-readonly{% elseif rowUpdate is defined %}data-grid-field="{{ column.key }}" data-grid-value="{{ value is iterable ? '' : value }}"{% endif %}
+                            class="whitespace-nowrap px-3 py-2 {{ isReadonly ? 'bg-zinc-950/40 text-zinc-500' : 'text-zinc-300' }}">
                             {% if value is same as(true) %}
                                 <span class="text-emerald-400">yes</span>
                             {% elseif value is same as(false) %}
                                 <span class="text-red-400">no</span>
                             {% elseif value is iterable %}
-                                <span class="text-zinc-300">
+                                <span>
                                         {{ value|join(', ') }}
                                     </span>
                             {% elseif value is empty %}

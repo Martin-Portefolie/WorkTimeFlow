@@ -59,7 +59,7 @@
             Available rates (type id or exact name):
             {% for rate in ratesPreview %}
                 <div>
-                    #{{ rate.id }} — {{ rate.name }} ({{ rate.value }})
+                    #{{ rate.id }} — {{ rate.name }} ({{ rate.value }} {{ rate.currency|default('') }})
                 </div>
             {% endfor %}
         </div>

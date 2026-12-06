@@ -19,6 +19,50 @@ body {
 }
 
 @layer components {
+    [data-controller="terminal--terminal"] { position: relative; }
+    [data-grid-active="true"] {
+        outline: 2px solid #a855f7 !important;
+        outline-offset: -2px;
+        caret-color: transparent;
+    }
+    /* Editing a grid cell: amber, matching other edit states. */
+    [data-grid-editing="true"] {
+        outline: 2px solid #f59e0b !important;
+        outline-offset: -2px;
+        background-color: rgb(245 158 11 / 0.1);
+        caret-color: auto;
+    }
+
+    .terminal-fullscreen {
+        position: fixed !important;
+        inset: 0 !important;
+        margin: 0 !important;
+        z-index: 100;
+        border-radius: 0 !important;
+    }
+
+    .terminal-fullscreen > div:first-child {
+        height: 100dvh;
+        max-height: 100dvh !important;
+    }
+
+    .terminal-fullscreen > div:first-child > div {
+        min-height: 0;
+    }
+
+    .terminal-fullscreen [data-terminal--terminal-target="output"] {
+        min-height: 0;
+    }
+
+    /* Fullscreen gives the whole width to output and tables; shortcuts still work. */
+    .terminal-fullscreen [data-terminal-tile] {
+        display: none !important;
+    }
+
+    .terminal-fullscreen [data-terminal-main] {
+        flex-basis: 100% !important;
+        border-right-width: 0 !important;
+    }
     .client-project-dialog {
         margin: auto;
         width: min(36rem, calc(100vw - 2rem));

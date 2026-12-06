@@ -16,6 +16,7 @@ class RateFixtures extends Fixture
         $company = $this->getReference(CompanyFixtures::COMPANY_REFERENCE, Company::class);
         $rate = new Rate();
         $rate->setCompany($company);
+        $rate->setCurrency($company->getCurrency());
         $rate->setName('Eksammens Rate');
         $rate->setValue('0');
         $manager->persist($rate);

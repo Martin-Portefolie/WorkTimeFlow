@@ -5,6 +5,7 @@
     "prefer-stable": true,
     "require": {
         "php": ">=8.5",
+        "ext-bcmath": "*",
         "ext-ctype": "*",
         "ext-iconv": "*",
         "babdev/pagerfanta-bundle": "^4.7",
@@ -41,14 +42,14 @@
         "symfony/string": "8.1.*",
         "symfony/translation": "8.1.*",
         "symfony/twig-bundle": "8.1.*",
-        "symfony/ux-icons": "^3.6",
+        "symfony/ux-icons": "^3.8.1",
         "symfony/ux-turbo": "^3.6",
         "symfony/validator": "8.1.*",
         "symfony/web-link": "8.1.*",
         "symfony/yaml": "8.1.*",
         "symfonycasts/tailwind-bundle": "^0.12.0",
         "twig/extra-bundle": "^2.12|^3.29",
-        "twig/twig": "^2.12|^3.30"
+        "twig/twig": "^2.12|^3.31.1"
     },
     "config": {
         "allow-plugins": {

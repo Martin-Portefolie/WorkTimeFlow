@@ -109,9 +109,9 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/admin/clients', name: 'admin_clients_panel', methods: ['GET'])]
-    public function clients(ClientAdminService $service): Response
+    public function clients(Request $request, ClientAdminService $service): Response
     {
-        return $this->render('gui/admin/_clients_list.html.twig', ['data' => ['rows' => $service->list()]]);
+        return $this->render('gui/admin/_clients_list.html.twig', ['data' => $service->page($request->query->getInt('page', 1))]);
     }
 
     #[Route('/admin/clients/new', name: 'admin_client_create_panel', methods: ['GET', 'POST'])]
@@ -265,10 +265,11 @@ final class AdminController extends AbstractController
             } elseif ($action === 'save') {
                 $name = (string) $request->request->get('name', '');
                 $value = (string) $request->request->get('value', '');
+                $currency = $request->request->has('currency') ? (string) $request->request->get('currency') : null;
                 if ($id > 0) {
-                    $service->updateRate($id, $name, $value);
+                    $service->updateRate($id, $name, $value, $currency);
                 } else {
-                    $service->createRate($name, $value);
+                    $service->createRate($name, $value, $currency);
                 }
             } else {
                 return $this->json(['error' => $translator->trans('company.rates.failed')], Response::HTTP_BAD_REQUEST);

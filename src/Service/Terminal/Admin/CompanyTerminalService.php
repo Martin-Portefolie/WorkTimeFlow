@@ -4,6 +4,8 @@ namespace App\Service\Terminal\Admin;
 
 use App\Entity\Company;
 use App\Entity\Rate;
+use App\Service\Admin\CompanyAdminService;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use App\Repository\CompanyRepository;
 use App\Repository\RateRepository;
 use App\Service\Terminal\ArgsParser;
@@ -19,8 +21,9 @@ final class CompanyTerminalService
 
     /** Wizard steps for rates:add */
     private const RATES_ADD_STEPS = [
-        ['key' => 'name',  'label' => 'Rate name?',  'example' => 'Normal'],
-        ['key' => 'value', 'label' => 'Rate value (decimal, e.g. 500 or 499.99)?', 'example' => '500'],
+        ['key' => 'name', 'label' => 'company.rates.prompt_name', 'example' => 'Normal'],
+        ['key' => 'value', 'label' => 'company.rates.prompt_value', 'example' => '500.00'],
+        ['key' => 'currency', 'label' => 'company.rates.prompt_currency', 'example' => 'DKK / EUR / USD'],
     ];
 
     public function __construct(
@@ -29,6 +32,8 @@ final class CompanyTerminalService
         private EntityManagerInterface  $entityManager,
         private TerminalStateService    $wizardState,
         private Security                $security,
+        private CompanyAdminService     $companyAdminService,
+        private TranslatorInterface     $translator,
     ) {}
 
 
@@ -135,6 +140,7 @@ final class CompanyTerminalService
                 'id'    => (string) $rate->getId(),
                 'name'  => (string) $rate->getName(),
                 'value' => (string) $rate->getValue(),
+                'currency' => $rate->getCurrency(),
             ];
         }, $rateEntities);
 
@@ -180,7 +186,7 @@ final class CompanyTerminalService
         return [
             'view'    => 'terminal/admin/terminal_commands/partials/_step-by-step_prompt.html.twig',
             'vars'    => [
-                'label'   => $currentStep['label'],
+                'label'   => $this->translator->trans($currentStep['label']),
                 'example' => $currentStep['example'] ?? null,
                 'step'    => 1,
                 'total'   => $total,
@@ -201,11 +207,11 @@ final class CompanyTerminalService
         ['args' => $arguments, 'flags' => $flags] = ArgsParser::parse($tokens);
 
         if (!isset($arguments[0])) {
-            return ['output' => 'Usage: rates:update <id> [--name=... --value=...]', 'success' => false];
+            return $this->rateError('company.rates.update_usage');
         }
 
         $id = (int) $arguments[0];
-        if ($id <= 0) {
+        if (!ctype_digit((string) $arguments[0]) || $id <= 0) {
             return ['output' => 'Invalid rate id.', 'success' => false];
         }
 
@@ -215,29 +221,27 @@ final class CompanyTerminalService
             return ['output' => 'Rate not found.', 'success' => false];
         }
 
-        $changed = [];
-
-        if (array_key_exists('name', $flags)) {
-            $rate->setName((string) $flags['name']);
-            $changed[] = 'name';
+        if ($rate->getCompany() !== $this->companyAdminService->getCompany()) {
+            return $this->rateError('company.rates.not_found');
+        }
+        if (!$flags || array_diff(array_keys($flags), ['name', 'value', 'currency'])) {
+            return $this->rateError('company.rates.update_usage');
+        }
+        foreach ($flags as $flagValue) {
+            if (!is_string($flagValue)) return $this->rateError('company.rates.update_usage');
+        }
+        try {
+            $this->companyAdminService->updateRate(
+                $id,
+                $flags['name'] ?? $rate->getName(),
+                $flags['value'] ?? $rate->getValue(),
+                $flags['currency'] ?? $rate->getCurrency(),
+            );
+        } catch (\InvalidArgumentException $exception) {
+            return $this->rateError($exception->getMessage());
         }
 
-        if (array_key_exists('value', $flags)) {
-            $value = (string) $flags['value'];
-            if (!is_numeric($value)) {
-                return ['output' => 'Invalid value. Use decimal like 500 or 499.99.', 'success' => false];
-            }
-            $rate->setValue($value);
-            $changed[] = 'value';
-        }
-
-        if (!$changed) {
-            return ['output' => 'Nothing to update.', 'success' => false];
-        }
-
-        $this->entityManager->flush();
-
-        return ['output' => 'Updated: ' . implode(', ', $changed), 'success' => true, 'ratesChanged' => true];
+        return ['output' => $this->translator->trans('company.saved'), 'success' => true, 'ratesChanged' => true];
     }
 
     /**
@@ -255,7 +259,7 @@ final class CompanyTerminalService
         }
 
         $id = (int) $arguments[0];
-        if ($id <= 0) {
+        if (!ctype_digit((string) $arguments[0]) || $id <= 0) {
             return ['output' => 'Invalid rate id.', 'success' => false];
         }
 
@@ -265,14 +269,14 @@ final class CompanyTerminalService
             return ['output' => 'Rate not found.', 'success' => false];
         }
 
-        $name = $rate->getName();
-        $rateId  = $rate->getId();
-
-        $this->entityManager->remove($rate);
-        $this->entityManager->flush();
+        try {
+            $this->companyAdminService->deleteRate($id);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->rateError($exception->getMessage());
+        }
 
         return [
-            'output'  => sprintf('Rate id=%d (%s) deleted.', $rateId, (string) $name),
+            'output' => $this->translator->trans('company.rates.deleted'),
             'ratesChanged' => true,
             'success' => true,
         ];
@@ -311,7 +315,7 @@ final class CompanyTerminalService
             return [
                 'view'    => 'terminal/admin/terminal_commands/partials/_step-by-step_prompt.html.twig',
                 'vars'    => [
-                    'label'   => $currentStep['label'],
+                    'label'   => $this->translator->trans($currentStep['label']),
                     'example' => $currentStep['example'] ?? null,
                     'step'    => 1,
                     'total'   => $total,
@@ -380,7 +384,7 @@ final class CompanyTerminalService
             return [
                 'view'    => 'terminal/admin/terminal_commands/partials/_step-by-step_prompt.html.twig',
                 'vars'    => [
-                    'label'   => $currentStep['label'],
+                    'label'   => $this->translator->trans($currentStep['label']),
                     'example' => $currentStep['example'] ?? null,
                     'step'    => $stepIndex + 1,
                     'total'   => $total,
@@ -399,37 +403,34 @@ final class CompanyTerminalService
     {
         $name = $flags['name'] ?? null;
         $value = $flags['value'] ?? null;
-        if (!is_string($name) || !is_string($value) || array_diff(array_keys($flags), ['name', 'value'])) {
-            return ['output' => 'Usage: rates:add --name=Normal --value=500', 'success' => false];
+        $currency = $flags['currency'] ?? null;
+        if (!is_string($name) || !is_string($value) || ($currency !== null && !is_string($currency))
+            || array_diff(array_keys($flags), ['name', 'value', 'currency'])) {
+            return $this->rateError('company.rates.add_usage');
         }
-        $name = trim($name);
-        $value = str_replace(',', '.', trim($value));
-        if ($name === '' || mb_strlen($name) > 255 || !preg_match('/^([0-9]{1,8})(?:\.([0-9]{1,2}))?$/D', $value, $parts)) {
-            return ['output' => 'A name (1–255 characters) and value from 0 to 99999999.99 with at most two decimals are required.', 'success' => false];
+        try {
+            $rate = $this->companyAdminService->createRate($name, $value, $currency);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->rateError($exception->getMessage());
         }
-        $value = (ltrim($parts[1], '0') ?: '0') . '.' . str_pad($parts[2] ?? '', 2, '0');
-
-        $company = $this->getOrCreateCompany();
-
-        $rate = new Rate();
-        $rate->setName($name);
-        $rate->setValue($value);
-        $rate->setCompany($company);
-
-        $this->entityManager->persist($rate);
-        $this->entityManager->flush();
 
         return [
-            'view'    => 'terminal/admin/terminal_commands/_rate_created_summary.html.twig',
+            'view' => 'terminal/admin/terminal_commands/_rate_created_summary.html.twig',
             'ratesChanged' => true,
-            'vars'    => [
-                'id'          => $rate->getId(),
-                'name'        => $name,
-                'value'       => $value,
-                'companyName' => $company->getName(),
+            'vars' => [
+                'id' => $rate->getId(),
+                'name' => $rate->getName(),
+                'value' => $rate->getValue(),
+                'currency' => $rate->getCurrency(),
+                'companyName' => $rate->getCompany()->getName(),
             ],
             'success' => true,
         ];
+    }
+
+    private function rateError(string $message): array
+    {
+        return ['output' => $this->translator->trans($message), 'success' => false];
     }
 
     private function handleCompanySetNameStep(array $state, string $rawInput, string $userId): array
@@ -470,25 +471,10 @@ final class CompanyTerminalService
         return $all[0] ?? null;
     }
 
-    private function getOrCreateCompany(): Company
-    {
-        $company = $this->findCompany();
-        if ($company) {
-            return $company;
-        }
-
-        $company = new Company();
-        // Name can be null initially – admin can set it later.
-        $this->entityManager->persist($company);
-        $this->entityManager->flush();
-
-        return $company;
-    }
-
     private function currentUserKey(): string
     {
         $user = $this->security->getUser();
-        return method_exists($user, 'getUserIdentifier')
+        return $user !== null && method_exists($user, 'getUserIdentifier')
             ? (string) $user->getUserIdentifier()
             : 'guest';
     }
