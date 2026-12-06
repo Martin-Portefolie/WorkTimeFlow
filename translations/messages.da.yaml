@@ -7,7 +7,19 @@ company:
     upload_error: "Logoet kunne ikke gemmes."
     choose_logo: "Vælg logo"
     logo_help: "JPG, PNG eller WEBP. Maks. 2 MB."
+    current_logo: "Nuværende logo"
     rates:
+        currency: "Valuta"
+        new_title: "Ny sats"
+        currency_default_hint: "Forudvalgt fra standardvalutaen (%currency%). Kan ændres for denne sats."
+        invalid_currency: "Vælg en gyldig valuta til satsen."
+        currency_in_use: "Valutaen kan ikke ændres på en sats, der bruges af et projekt. Opret en ny sats med den ønskede valuta."
+        prompt_name: "Navn på satsen?"
+        prompt_value: "Timepris (højst to decimaler)?"
+        prompt_currency: "Valutakode? Tryk Enter for firmavalutaen."
+        deleted: "Satsen er slettet."
+        add_usage: "Brug: rates:add --name=Normal --value=500 [--currency=DKK]"
+        update_usage: "Brug: rates:update <id> [--name=... --value=... --currency=DKK]"
         title: "Satser"
         name: "Navn"
         value: "Beløb"
@@ -15,7 +27,6 @@ company:
         delete: "Slet"
         add: "Opret sats"
         empty: "Ingen satser endnu."
-        value_help: "Brug punktum eller komma som decimaltegn, højst to decimaler."
         confirm_delete: "Vil du slette denne sats?"
         failed: "Satsen kunne ikke gemmes. Prøv igen."
         expired: "Sessionen er udløbet. Genindlæs siden og prøv igen."
@@ -24,10 +35,11 @@ company:
         in_use: "Satsen bruges af et projekt og kan ikke slettes."
         invalid_name: "Navnet skal være mellem 1 og 255 tegn."
         invalid_value: "Beløbet skal være mellem 0 og 99999999,99 med højst to decimaler."
-    currency: "Firmavaluta"
+    currency: "Valuta"
+    default_currency_title: "Standardvaluta"
     currency_region: "Region"
     currency_replace: "Vælg en almindelig valuta"
-    currency_help: "Valuta til satser og fakturaer. Beløb omregnes ikke ved ændring."
+    currency_help: "Firma Standard Valuta"
     currency_invalid: "Vælg en gyldig valuta fra den valgte region."
 
 dashboard:
@@ -167,3 +179,15 @@ project:
     estimated_hours: "Estimeret tid (timer)"
     hours_help: "0–500 timer i trin på 5 timer. Det gemte tidsestimat bevares, indtil du flytter slideren."
     calculated: "Beregnet budget: %amount%. Tryk Gem for at gemme."
+grid_navigation:
+    invalid_page: 'Sidetal skal være et positivt heltal. Brug fx c.l --page=2.'
+    shortcut: 'Skift mellem terminal og tabel'
+    edit: 'Redigér og gem celle / annullér'
+    next_page: 'Næste side i tabellen'
+    toggle: 'Cellenavigation til/fra'
+    pagination: 'Kundesider'
+    previous: 'Forrige'
+    next: 'Næste'
+    page: 'Side %page% af %pages%'
+    unavailable: 'Åbn Clients for at bruge grid on / grid off.'
+    fullscreen: 'Fuldskærm til/fra'

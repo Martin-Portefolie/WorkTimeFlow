@@ -11,6 +11,8 @@ use Doctrine\Common\DataFixtures\DependentFixtureInterface;
 
 class TodoFixtures extends Fixture implements DependentFixtureInterface
 {
+    public const string TODO_REFERENCE_PREFIX = 'todo-';
+
     /**
      * @throws \Exception
      */
@@ -46,7 +48,7 @@ class TodoFixtures extends Fixture implements DependentFixtureInterface
             ['Aflevere', '2025-03-08', '2025-03-08'],
         ];
 
-        foreach ($todos as [$name, $start, $end]) {
+        foreach ($todos as $todoIndex => [$name, $start, $end]) {
             $todo = new Todo();
             $todo->setName($name);
             $todo->setDateStart(new \DateTime($start));
@@ -54,6 +56,7 @@ class TodoFixtures extends Fixture implements DependentFixtureInterface
             $todo->setProject($project);
 
             $manager->persist($todo);
+            $this->addReference(self::TODO_REFERENCE_PREFIX . ($todoIndex + 1), $todo);
         }
 
 

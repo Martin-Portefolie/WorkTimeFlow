@@ -22,10 +22,22 @@ export default class extends Controller {
 
     connect() {
         showStatus(this.statusTarget, this.statusTarget.textContent.trim());
+        // Keep an open GUI row in sync with cells saved from the terminal table.
+        this.onGridSaved = event => {
+            const { resource, id, field, value } = event.detail || {};
+            if (resource !== 'clients' || String(id) !== this.element.dataset.clientRow) return;
+            const input = this.element.querySelector(`[name="${field}"]`);
+            if (input && input.value === input.defaultValue) {
+                input.value = value;
+                input.defaultValue = value;
+            }
+        };
+        document.addEventListener('wtf:grid:saved', this.onGridSaved);
     }
 
     disconnect() {
         clearStatusTimer(this.statusTarget);
+        document.removeEventListener('wtf:grid:saved', this.onGridSaved);
     }
 
     async save(event) {

@@ -20,6 +20,21 @@ class Rate
     #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2)]
     private ?string $value = null;
 
+    #[ORM\Column(length: 3)]
+    private ?string $currency = null;
+
+    public function getCurrency(): ?string
+    {
+        return $this->currency;
+    }
+
+    public function setCurrency(string $currency): static
+    {
+        $this->currency = $currency;
+
+        return $this;
+    }
+
     #[ORM\ManyToOne(inversedBy: 'rates')]
     #[ORM\JoinColumn(nullable: false)]
     private ?Company $company = null;
@@ -61,6 +76,9 @@ class Rate
     public function setCompany(?Company $company): static
     {
         $this->company = $company;
+        if ($this->id === null && $this->currency === null && $company !== null) {
+            $this->currency = $company->getCurrency();
+        }
 
         return $this;
     }

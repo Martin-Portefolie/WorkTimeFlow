@@ -1,0 +1,7 @@
+{% for region, codes in currency_regions() %}
+    <optgroup label="{{ ('regions.' ~ region ~ '.name')|trans({}, 'currencies') }}">
+        {% for code in codes %}
+            <option value="{{ code }}" {{ selectedCurrency == code ? 'selected' : '' }}>{{ code }} — {{ ('currencies.' ~ code ~ '.name')|trans({}, 'currencies') }}</option>
+        {% endfor %}
+    </optgroup>
+{% endfor %}

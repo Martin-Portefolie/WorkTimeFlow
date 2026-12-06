@@ -16,7 +16,7 @@
 {% elseif category == 'budget' %}
     <div class="space-y-1"><label class="block" for="{{ formId }}_rate">{{ 'project.fields.rate'|trans }}</label><select form="{{ formId }}" id="{{ formId }}_rate" name="rate" data-action="change->project-form#updateBudgetFromEstimate" data-testid="project-field-rate" aria-label="{{ 'project.fields.rate'|trans }}" class="{{ inputClass }}">
         <option value="">—</option>
-        {% for rate in rates %}<option value="{{ rate.id }}" data-value="{{ rate.value }}" {% if project.rate and project.rate.id == rate.id %}selected{% endif %}>{{ rate.name }} ({{ rate.value }})</option>{% endfor %}
+        {% for rate in rates %}<option value="{{ rate.id }}" data-value="{{ rate.value }}" {% if project.rate and project.rate.id == rate.id %}selected{% endif %}>{{ rate.name }} ({{ rate.value }} {{ rate.currency|default('') }})</option>{% endfor %}
     </select></div>
 
     <label class="block" for="{{ formId }}_estimatedHours">{{ 'project.estimated_hours'|trans }}</label>

@@ -69,7 +69,7 @@
                         {{ summary.rateName }}
                         {% if summary.rateValue is not null %}
                             <span class="text-zinc-500 text-[11px]">
-                                — {{ summary.rateValue }} / hour
+                                — {{ summary.rateValue }} {{ summary.rateCurrency|default('') }} / hour
                             </span>
                         {% endif %}
                     {% else %}

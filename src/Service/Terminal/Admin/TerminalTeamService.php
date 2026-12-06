@@ -63,9 +63,9 @@ final class TerminalTeamService
                 'columns' => [
                     ['key' => 'id', 'label' => 'ID'],
                     ['key' => 'name', 'label' => 'Team'],
-                    ['key' => 'usersCount', 'label' => 'Users'],
-                    ['key' => 'projectsCount', 'label' => 'Projects'],
-                    ['key' => 'projectNames', 'label' => 'Project names'],
+                    ['key' => 'usersCount', 'label' => 'Users', 'readonly' => true],
+                    ['key' => 'projectsCount', 'label' => 'Projects', 'readonly' => true],
+                    ['key' => 'projectNames', 'label' => 'Project names', 'readonly' => true],
                 ],
                 'rows' => $rows,
                 'search' => $searchTerm,

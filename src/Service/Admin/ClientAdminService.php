@@ -26,6 +26,14 @@ final class ClientAdminService
         return $this->clients->fetchListRowsSearched(25, null);
     }
 
+    public function page(int $page): array
+    {
+        $pages = max(1, (int) ceil($this->clients->count([]) / 25));
+        $page = max(1, min($page, $pages));
+
+        return ['rows' => $this->clients->fetchListRowsSearched(25, null, ($page - 1) * 25), 'page' => $page, 'pages' => $pages];
+    }
+
     public function update(Client $client, array $data): void
     {
         $this->apply($client, $data);

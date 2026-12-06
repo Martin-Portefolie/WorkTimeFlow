@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { TerminalTableNavigation } from '../../lib/terminal_table_navigation.js';
 
 const ALIASES = {
     // Users
@@ -61,6 +62,13 @@ export default class extends Controller {
     static values = { runUrl: String, allowlist: Array };
     awaiting = false; // when true, bypass allowlist (wizard step)
     connect() {
+        this.tableNavigation = new TerminalTableNavigation(this.outputTarget, this.inputTarget, async command => {
+            // Never feed a page command into an open wizard step.
+            if (this.awaiting) return false;
+            this.inputTarget.value = command;
+            await this.submit();
+            return true;
+        });
         // Identify user (prefix selector matches your "$email" span)
         const userText = document.querySelector('span.text-emerald-400')?.textContent || '$guest';
         this.userId = userText.replace(/^\$/, ''); // strip '$'
@@ -95,7 +103,8 @@ export default class extends Controller {
     }
 
     /* ========== Submit (supports "cmd1; cmd2" etc.) ========== */
-  async submit() {
+  async submit(event) {
+        event?.preventDefault();
               // Don't trim yet; blank lines are meaningful during wizard (Enter = null)
                   const raw = (this.inputTarget.value || '');
                   const isAwait = this.awaiting === true;
@@ -114,6 +123,7 @@ export default class extends Controller {
                 ? [raw] // allow blanks and semicolons verbatim during wizard
                     : raw.split(';').map(commandText => commandText.trim()).filter(Boolean);
         for (const command of commands) {
+            if (!isAwait && this.runLocalCommand(command)) continue;
             // client-only clear
             if (['clear','cls'].includes(command.toLowerCase())) {
                 this.clearOutput();
@@ -157,7 +167,12 @@ export default class extends Controller {
                 wrapper.innerHTML = html;
                 const lineElement = wrapper.firstElementChild || wrapper;
                 pending.replaceWith(lineElement);
-                this.scrollToBottom();
+                if (lineElement.querySelector('table')) {
+                    const outputBounds = this.outputTarget.getBoundingClientRect();
+                    this.outputTarget.scrollTop += lineElement.getBoundingClientRect().top - outputBounds.top - this.outputTarget.clientTop;
+                } else {
+                    this.scrollToBottom();
+                }
                 // Update awaiting flag for next input (wizard mode)
                 if (lineElement && lineElement.getAttribute) {
                     this.awaiting = lineElement.getAttribute('data-await') === '1';
@@ -205,6 +220,44 @@ export default class extends Controller {
 
         this.inputTarget.value = '';
         this.inputTarget.focus();
+        if (this.focusGridAfterSubmit) {
+            document.querySelector('[data-grid-active="true"]')?.focus();
+            this.focusGridAfterSubmit = false;
+        }
+    }
+
+    runLocalCommand(command) {
+        const normalized = command.trim().toLowerCase();
+        if (['terminal fullscreen', 'terminal restore'].includes(normalized)) {
+            this.setFullscreen(normalized === 'terminal fullscreen');
+            return true;
+        }
+        if (['grid on', 'grid off'].includes(normalized)) {
+            if (this.tableNavigation.rows.length) {
+                this.tableNavigation.setEnabled(normalized === 'grid on');
+                this.focusGridAfterSubmit = normalized === 'grid on';
+                return true;
+            }
+            const detail = { enabled: normalized === 'grid on', handled: false };
+            document.dispatchEvent(new CustomEvent('wtf:grid:mode', { detail }));
+            if (!detail.handled) {
+                const message = document.createElement('p');
+                message.textContent = this.element.dataset.gridUnavailable;
+                this.outputTarget.append(message);
+            }
+            this.focusGridAfterSubmit = detail.handled && detail.enabled;
+            return true;
+        }
+        return false;
+    }
+
+    toggleFullscreen() {
+        this.setFullscreen(!this.element.classList.contains('terminal-fullscreen'));
+    }
+
+    setFullscreen(enabled) {
+        this.element.classList.toggle('terminal-fullscreen', enabled);
+        this.element.querySelector('[data-testid="terminal-fullscreen-toggle"]')?.setAttribute('aria-pressed', String(enabled));
     }
 
     externalRun(event) {
@@ -221,6 +274,8 @@ export default class extends Controller {
 
     /* ========== Keyboard (window) ========== */
     hotkeys(event) {
+        this.tableNavigation.keydown(event);
+        if (event.defaultPrevented) return;
         const key = event.key.toLowerCase();
         const isCommandKey = event.metaKey || event.ctrlKey;
         const isShift = event.shiftKey;
@@ -484,6 +539,7 @@ export default class extends Controller {
     }
 
     disconnect() {
+        this.tableNavigation.disconnect();
         document.removeEventListener(
             'wtf:terminal:run',
             this.onExternalRun

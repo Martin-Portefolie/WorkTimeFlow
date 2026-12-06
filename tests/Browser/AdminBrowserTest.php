@@ -52,8 +52,8 @@ final class AdminBrowserTest extends PantherTestCase
         $member = (new User())->setEmail('member@example.test')->setUsername('Existing member')
             ->setRoles(['ROLE_USER'])->setIsActive(false)->setPassword($admin->getPassword());
         $company = (new Company())->setName('Panther company');
-        $rate = (new Rate())->setName('Standard')->setValue('1250.75')->setCompany($company);
-        $hourlyRate = (new Rate())->setName('Hourly 30')->setValue('30.00')->setCompany($company);
+        $rate = (new Rate())->setCurrency('DKK')->setName('Standard')->setValue('1250.75')->setCompany($company);
+        $hourlyRate = (new Rate())->setCurrency('DKK')->setName('Hourly 30')->setValue('30.00')->setCompany($company);
         $customer = (new Customer())->setName('Existing client')->setContactPerson('Alice')
             ->setContactEmail('alice@example.test')->setContactPhone('+45 12 34 56 78')
             ->setAdress('Test street 12')->setPostalCode('0123')->setCity('Aarhus')->setCountry('Danmark');
@@ -304,6 +304,143 @@ final class AdminBrowserTest extends PantherTestCase
         $this->browser->waitForInvisibility($row . ' dialog[open]');
     }
 
+    #[DataProvider('locales')]
+    public function testTerminalTableShortcut(string $locale): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        for ($clientNumber = 1; $clientNumber <= 25; ++$clientNumber) {
+            $entityManager->persist((new Customer())->setName('Scroll client ' . $clientNumber)
+                ->setContactPerson('Test')->setContactEmail('scroll@example.test')->setContactPhone('12345678'));
+        }
+        $entityManager->flush();
+        $this->login($locale);
+        $terminal = '[data-terminal--terminal-target="input"]';
+        $this->fill($terminal, 'c.l');
+        $input = $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal));
+        $input->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('table[data-terminal-grid] tbody td');
+        // ID and project count are read-only; client fields are not.
+        self::assertSame([true, false, true], $this->browser->executeScript('const cells = document.querySelector("table[data-terminal-grid] tbody tr").cells; return [0, 1, 9].map(index => cells[index].hasAttribute("data-grid-readonly"));'));
+        self::assertTrue($this->browser->executeScript('const output = document.querySelector("[data-terminal--terminal-target=output]"); const heading = output.querySelector("table thead").getBoundingClientRect(); const bounds = output.getBoundingClientRect(); return heading.top >= bounds.top && heading.bottom <= bounds.bottom;'));
+        $input->sendKeys('g');
+        self::assertSame('g', $this->value($terminal));
+        self::assertSame(0, $this->browser->executeScript('return document.querySelectorAll("td[data-grid-active=true]").length;'));
+        self::assertSame(25, $this->browser->executeScript('return document.querySelector("table[data-terminal-grid] tbody").rows.length;'));
+        $firstPageIds = $this->browser->executeScript('return Array.from(document.querySelector("table[data-terminal-grid] tbody").rows, row => row.cells[0].textContent.trim());');
+        $this->fill($terminal, 'c.l --page=2');
+        $input->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('[data-testid="terminal-pagination"][data-page="2"]');
+        $secondPageIds = $this->browser->executeScript('return Array.from(Array.from(document.querySelectorAll("table[data-terminal-grid] tbody")).at(-1).rows, row => row.cells[0].textContent.trim());');
+        self::assertCount(1, $secondPageIds);
+        self::assertSame([], array_values(array_intersect($firstPageIds, $secondPageIds)));
+        $this->fill($terminal, 'c.l --page=1');
+        $input->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-pagination][data-page=\"1\"]").length;') === 2);
+        // Tab moves straight from the command input into the latest table and back.
+        $input->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor('td[data-grid-active="true"]');
+        self::assertSame('TD', $this->browser->executeScript('return document.activeElement.tagName;'));
+        $this->browser->getWebDriver()->getKeyboard()->sendKeys(WebDriverKeys::ARROW_RIGHT);
+        self::assertSame(1, $this->browser->executeScript('return document.activeElement.cellIndex;'));
+        $this->browser->getWebDriver()->getKeyboard()->sendKeys(WebDriverKeys::TAB);
+        self::assertSame(0, $this->browser->executeScript('return document.querySelectorAll("td[data-grid-active=true]").length;'));
+        self::assertTrue($this->browser->executeScript('return document.activeElement === document.querySelector("[data-terminal--terminal-target=input]");'));
+        $this->browser->getWebDriver()->getKeyboard()->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor('td[data-grid-active="true"]');
+        self::assertSame(1, $this->browser->executeScript('return document.activeElement.cellIndex;'));
+
+        // Shift+Tab in the table runs the next page command, keeps the column and wraps to page 1.
+        $pageCount = fn (int $page) => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-pagination][data-page=\"' . $page . '\"]").length;');
+        $shiftTab = function (): void {
+            $keyboard = $this->browser->getWebDriver()->getKeyboard();
+            $keyboard->pressKey(WebDriverKeys::SHIFT);
+            $keyboard->sendKeys(WebDriverKeys::TAB);
+            $keyboard->releaseKey(WebDriverKeys::SHIFT);
+        };
+        $shiftTab();
+        $this->browser->wait()->until(fn () => $pageCount(2) === 2);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches("td[data-grid-active=true]");'));
+        self::assertSame(1, $this->browser->executeScript('return document.activeElement.cellIndex;'));
+        self::assertTrue($this->browser->executeScript('return Array.from(document.querySelectorAll("table[data-terminal-grid]")).at(-1).contains(document.activeElement);'));
+        $shiftTab();
+        $this->browser->wait()->until(fn () => $pageCount(1) === 3);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches("td[data-grid-active=true]");'));
+        self::assertSame(1, $this->browser->executeScript('return document.activeElement.cellIndex;'));
+    }
+
+    #[DataProvider('locales')]
+    public function testTerminalCellEditing(string $locale): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $clientId = $entityManager->getRepository(Customer::class)->findOneBy(['name' => 'Existing client'])->getId();
+        $this->login($locale);
+        $this->openClients();
+        $terminal = '[data-terminal--terminal-target="input"]';
+        $this->fill($terminal, 'c.l');
+        $input = $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal));
+        $input->sendKeys(WebDriverKeys::ENTER);
+        $row = 'table[data-terminal-grid] tr[data-grid-id="' . $clientId . '"]';
+        $this->browser->waitFor($row);
+        $keyboard = $this->browser->getWebDriver()->getKeyboard();
+        $editing = 'return document.querySelectorAll("[data-grid-editing=true]").length;';
+
+        // ID is read-only, so Enter does not start editing.
+        $input->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor('td[data-grid-active="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        self::assertSame(0, $this->browser->executeScript($editing));
+
+        // Enter edits, Enter saves through the shared client service, GUI row follows.
+        $keyboard->sendKeys(WebDriverKeys::ARROW_RIGHT);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('[data-grid-editing="true"][data-grid-field="name"]');
+        $keyboard->sendKeys('Renamed client');
+        // Hold the response so Escape and clicking another cell cannot discard a pending save.
+        $this->browser->executeScript('const originalFetch = window.fetch; window.fetch = async (...argumentsList) => { const response = await originalFetch(...argumentsList); await new Promise(resolve => { window.releaseGridSave = resolve; }); window.fetch = originalFetch; return response; };');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return typeof window.releaseGridSave === "function";'));
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        $this->click($row . ' td[data-grid-field="city"]');
+        self::assertSame(1, $this->browser->executeScript($editing));
+        $this->browser->executeScript('window.releaseGridSave(); delete window.releaseGridSave;');
+        $this->browser->wait()->until(fn () => $this->browser->executeScript($editing) === 0);
+        self::assertSame('Renamed client', trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($row . ' td[data-grid-field="name"]'))->getText()));
+        self::assertSame('Renamed client', $this->value('[data-client-row="' . $clientId . '"] [name="name"]'));
+
+        // Esc cancels without saving.
+        for ($step = 0; $step < 6; ++$step) {
+            $keyboard->sendKeys(WebDriverKeys::ARROW_RIGHT);
+        }
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('[data-grid-editing="true"][data-grid-field="contactEmail"]');
+        $keyboard->sendKeys('discarded');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertSame(0, $this->browser->executeScript($editing));
+        self::assertSame('alice@example.test', trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($row . ' td[data-grid-field="contactEmail"]'))->getText()));
+
+        // Invalid input keeps the cell in edit mode and shows the translated server error.
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('[data-grid-editing="true"][data-grid-field="contactEmail"]');
+        $keyboard->sendKeys('not-an-email');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('[data-testid="terminal-grid-error"]');
+        self::assertSame(1, $this->browser->executeScript($editing));
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+
+        // The saved value is the normalised value from the server.
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('[data-grid-editing="true"][data-grid-field="contactEmail"]');
+        $keyboard->sendKeys('NEW@EXAMPLE.TEST');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript($editing) === 0);
+        self::assertSame('new@example.test', trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($row . ' td[data-grid-field="contactEmail"]'))->getText()));
+
+        $entityManager->clear();
+        $client = $entityManager->getRepository(Customer::class)->find($clientId);
+        self::assertSame('Renamed client', $client->getName());
+        self::assertSame('new@example.test', $client->getContactEmail());
+    }
+
     private function select(string $selector, string $value): void
     {
         (new WebDriverSelect($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($selector))))->selectByValue($value);
@@ -350,6 +487,49 @@ final class AdminBrowserTest extends PantherTestCase
     }
 
     #[DataProvider('locales')]
+    public function testCellNavigationAndFullscreen(string $locale): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        for ($clientNumber = 1; $clientNumber <= 26; ++$clientNumber) {
+            $entityManager->persist((new Customer())->setName('Dummy ' . $clientNumber)
+                ->setContactPerson('Test')->setContactEmail('test@example.test')->setContactPhone('12345678'));
+        }
+        $entityManager->flush();
+        $this->login($locale);
+        $this->openClients();
+        self::assertCount(25, $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-client-row]')));
+        $this->click('[data-testid="clients-next"]');
+        $this->browser->waitForVisibility('[data-testid="clients-previous"]');
+        self::assertCount(2, $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-client-row]')));
+        $terminal = '[data-terminal--terminal-target="input"]';
+        $this->fill($terminal, 'grid on');
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('[data-grid-active="true"]');
+        $cell = $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-grid-active="true"]'));
+        $cell->sendKeys(WebDriverKeys::ARROW_RIGHT);
+        $this->browser->waitFor('[data-grid-active="true"][name="contactPerson"]');
+        self::assertSame('contactPerson', $this->browser->executeScript('return document.querySelector("[data-grid-active=true]").name;'));
+        $this->fill($terminal, 'grid off');
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ENTER);
+        self::assertSame(0, $this->browser->executeScript('return document.querySelectorAll("[data-grid-cell]").length;'));
+        $this->fill($terminal, 'terminal fullscreen');
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('.terminal-fullscreen');
+        self::assertTrue($this->browser->executeScript('const terminal = document.querySelector(".terminal-fullscreen"); return Math.abs(terminal.firstElementChild.getBoundingClientRect().height - window.innerHeight) < 3;'));
+        // The focus/leave tiles are hidden so the output uses the full width.
+        self::assertTrue($this->browser->executeScript('const terminal = document.querySelector(".terminal-fullscreen"); return [...terminal.querySelectorAll("[data-terminal-tile]")].every(tile => tile.offsetWidth === 0) && Math.abs(terminal.querySelector("[data-terminal-main]").getBoundingClientRect().width - terminal.getBoundingClientRect().width) < 3;'));
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertTrue($this->browser->executeScript('return !document.activeElement.matches("[data-terminal--terminal-target=input]") && !!document.querySelector(".terminal-fullscreen");'));
+        $this->click('[data-testid="terminal-fullscreen-toggle"]');
+        self::assertSame('false', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-fullscreen-toggle"]'))->getAttribute('aria-pressed'));
+        $this->click('[data-testid="terminal-fullscreen-toggle"]');
+        $this->fill($terminal, 'terminal restore');
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ENTER);
+        self::assertSame(0, $this->browser->executeScript('return document.querySelectorAll(".terminal-fullscreen").length;'));
+        self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
+    }
+
+    #[DataProvider('locales')]
     public function testCompanyNameLogoAndDashboardNavigation(string $locale): void
     {
         $this->login($locale);
@@ -391,6 +571,9 @@ final class AdminBrowserTest extends PantherTestCase
         self::assertSame('USD', $this->value('[data-testid="company-currency"]'));
         self::assertSame('1250.75', $this->value('[data-rate-id="1"] [data-testid="rate-value"]'));
 
+        self::assertSame('DKK', $this->value('[data-rate-id="1"] [data-testid="rate-currency"]'));
+        self::assertSame('USD', $this->value('[data-testid="company-rate-new"] [data-testid="rate-currency"]'));
+        (new WebDriverSelect($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="company-rate-new"] [data-testid="rate-currency"]'))))->selectByValue('EUR');
         $this->fill('[data-testid="company-rate-new"] [data-testid="rate-name"]', 'Browser rate');
         $this->fill('[data-testid="company-rate-new"] [data-testid="rate-value"]', '350.50');
         $this->click('[data-testid="company-rate-new"] [data-testid="rate-save"]');
@@ -398,9 +581,29 @@ final class AdminBrowserTest extends PantherTestCase
         $this->saved('[data-testid="company-rates"]', $locale);
         $rateId = $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('input[value="Browser rate"]'))->findElement(WebDriverBy::xpath('ancestor::tr'))->getAttribute('data-rate-id');
         $row = '[data-testid="company-rate-row"][data-rate-id="' . $rateId . '"]';
-        $this->fill($row . ' [data-testid="rate-value"]', '425.75');
+        self::assertSame('EUR', $this->value($row . ' [data-testid="rate-currency"]'));
+        $this->fill($row . ' [data-testid="rate-value"]', '0.001');
+        $this->click($row . ' [data-testid="rate-save"]');
+        $this->browser->waitForVisibility('[data-testid="company-rates"] [data-testid="save-status"][data-state="error"]');
+        self::assertSame('0.001', $this->value($row . ' [data-testid="rate-value"]'));
+        $this->fill($row . ' [data-testid="rate-value"]', '425,75');
         $this->click($row . ' [data-testid="rate-save"]');
         $this->browser->waitFor($row . ' input[value="425.75"]');
+        self::assertSame('EUR', $this->value($row . ' [data-testid="rate-currency"]'));
+        // Read persisted values through panel navigation without a document reload.
+        $this->click('[data-testid="nav-clients"]');
+        $this->browser->waitFor('[data-testid="clients-panel"]');
+        $this->click('[data-testid="nav-dashboard"]');
+        $this->browser->waitFor($row);
+        self::assertSame('425.75', $this->value($row . ' [data-testid="rate-value"]'));
+        self::assertSame('EUR', $this->value($row . ' [data-testid="rate-currency"]'));
+        // Currency edits on unused rates are explicit and do not convert the amount.
+        (new WebDriverSelect($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($row . ' [data-testid="rate-currency"]'))))->selectByValue('USD');
+        $this->click($row . ' [data-testid="rate-save"]');
+        $this->saved('[data-testid="company-rates"]', $locale);
+        self::assertSame('USD', $this->value($row . ' [data-testid="rate-currency"]'));
+        self::assertSame('425.75', $this->value($row . ' [data-testid="rate-value"]'));
+
         $this->click($row . ' [data-testid="rate-delete"]');
         $this->browser->getWebDriver()->switchTo()->alert()->accept();
         $this->browser->waitForInvisibility($row);

@@ -32,9 +32,16 @@ final class TerminalClientService
     public function list(array $flags = []): array
     {
         $searchTerm = isset($flags['q']) ? trim((string) $flags['q']) : null;
-        $limit = isset($flags['limit']) ? max(1, (int) $flags['limit']) : 25;
+        $limit = isset($flags['limit']) ? min(25, max(1, (int) $flags['limit'])) : 25;
+        $requestedPage = $flags['page'] ?? '1';
+        if (!is_string($requestedPage) || !ctype_digit($requestedPage) || (int) $requestedPage < 1 || strlen($requestedPage) > 9) {
+            return $this->error($this->translator->trans('grid_navigation.invalid_page'), 'c.l --page=2');
+        }
+        $pages = max(1, (int) ceil($this->clientRepository->countSearched($searchTerm ?: null) / $limit));
+        $page = min((int) $requestedPage, $pages);
+        $commandSuffix = ($searchTerm ? ' --q=' . $searchTerm : '') . ($limit !== 25 ? ' --limit=' . $limit : '');
 
-        $rows = $this->clientRepository->fetchListRowsSearched($limit, $searchTerm ?: null);
+        $rows = $this->clientRepository->fetchListRowsSearched($limit, $searchTerm ?: null, ($page - 1) * $limit);
 
         return [
             'success' => true,
@@ -47,14 +54,24 @@ final class TerminalClientService
                 'columns' => [
                     ['key' => 'id', 'label' => 'ID'],
                     ['key' => 'name', 'label' => 'Name'],
+                    ['key' => 'adress', 'label' => 'Address'],
+                    ['key' => 'postalCode', 'label' => 'Postal code'],
                     ['key' => 'city', 'label' => 'City'],
                     ['key' => 'country', 'label' => 'Country'],
                     ['key' => 'contactPerson', 'label' => 'Contact'],
                     ['key' => 'contactEmail', 'label' => 'Email'],
                     ['key' => 'contactPhone', 'label' => 'Phone'],
-                    ['key' => 'projectsCount', 'label' => 'Projects'],
+                    ['key' => 'projectsCount', 'label' => 'Projects', 'readonly' => true],
                 ],
                 'rows' => $rows,
+                // Cells save through the same endpoint and ClientAdminService validation as the GUI.
+                'rowUpdate' => ['route' => 'admin_client_panel', 'tokenPrefix' => 'client_', 'error' => 'client.save_failed'],
+                'page' => $page,
+                'pages' => $pages,
+                'previousCommand' => $page > 1 ? 'c.l --page=' . ($page - 1) . $commandSuffix : null,
+                'nextCommand' => $page < $pages ? 'c.l --page=' . ($page + 1) . $commandSuffix : null,
+                // Shift+Tab in the table cycles forward and wraps to page 1 after the last page.
+                'pageCycleCommand' => $pages > 1 ? 'c.l --page=' . ($page < $pages ? $page + 1 : 1) . $commandSuffix : null,
             ],
         ];
     }

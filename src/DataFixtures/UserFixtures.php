@@ -9,6 +9,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 class UserFixtures extends Fixture
 {
+    public const string TIMELOG_USER_REFERENCE = 'timelog-user';
+
     private UserPasswordHasherInterface $passwordHasher;
 
     public function __construct(UserPasswordHasherInterface $passwordHasher)
@@ -34,6 +36,7 @@ class UserFixtures extends Fixture
         $user1->setPassword($this->passwordHasher->hashPassword($user1, 'admin123'));
         $user1->setRoles(['ROLE_ADMIN']);
         $manager->persist($user1);
+        $this->addReference(self::TIMELOG_USER_REFERENCE, $user1);
 
         // Create Regular User 2
         $user2 = new User();

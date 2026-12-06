@@ -7,6 +7,7 @@ use App\Entity\Rate;
 use App\Repository\CompanyRepository;
 use App\Repository\RateRepository;
 use App\Service\CurrencyCatalog;
+use App\Service\DecimalAmount;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -23,6 +24,7 @@ final class CompanyAdminService
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
         private readonly CurrencyCatalog $currencies,
+        private readonly DecimalAmount $decimalAmount,
     ) {
     }
 
@@ -106,7 +108,7 @@ final class CompanyAdminService
         return $company ? $this->rates->findBy(['company' => $company], ['name' => 'ASC', 'id' => 'ASC']) : [];
     }
 
-    public function createRate(string $name, string $value): Rate
+    public function createRate(string $name, string $value, ?string $currency = null): Rate
     {
         $company = $this->getCompany();
         if (!$company) {
@@ -114,8 +116,9 @@ final class CompanyAdminService
         }
 
         [$name, $value] = $this->validateRate($name, $value);
+        $currency = $this->validateRateCurrency($currency ?? $company->getCurrency());
 
-        $rate = (new Rate())->setName($name)->setValue($value);
+        $rate = (new Rate())->setName($name)->setValue($value)->setCurrency($currency);
         $rate->setCompany($company);
         $this->entityManager->persist($rate);
         $this->entityManager->flush();
@@ -138,7 +141,7 @@ final class CompanyAdminService
         $this->entityManager->flush();
     }
 
-    public function updateRate(int $id, string $name, string $value): Rate
+    public function updateRate(int $id, string $name, string $value, ?string $currency = null): Rate
     {
         $rate = $this->rates->find($id);
         if (!$rate || $rate->getCompany() !== $this->getCompany()) {
@@ -147,7 +150,12 @@ final class CompanyAdminService
 
         [$name, $value] = $this->validateRate($name, $value);
 
-        $rate->setName($name)->setValue($value);
+        $currency = $this->validateRateCurrency($currency ?? $rate->getCurrency() ?? '');
+        if ($currency !== $rate->getCurrency() && $this->rates->isUsedByProject($rate)) {
+            throw new \InvalidArgumentException('company.rates.currency_in_use');
+        }
+
+        $rate->setName($name)->setValue($value)->setCurrency($currency);
         $this->entityManager->flush();
 
         return $rate;
@@ -159,11 +167,16 @@ final class CompanyAdminService
         if ($name === '' || mb_strlen($name) > 255) {
             throw new \InvalidArgumentException('company.rates.invalid_name');
         }
-        $value = str_replace(',', '.', trim($value));
-        if (!preg_match('/^([0-9]{1,8})(?:\.([0-9]{1,2}))?$/D', $value, $parts)) {
-            throw new \InvalidArgumentException('company.rates.invalid_value');
-        }
-        return [$name, (ltrim($parts[1], '0') ?: '0') . '.' . str_pad($parts[2] ?? '', 2, '0')];
+        return [$name, $this->decimalAmount->normalize($value)];
     }
 
+    private function validateRateCurrency(string $currency): string
+    {
+        $currency = strtoupper(trim($currency));
+        if (!$this->currencies->contains($currency)) {
+            throw new \InvalidArgumentException('company.rates.invalid_currency');
+        }
+
+        return $currency;
+    }
 }

@@ -5,6 +5,7 @@
     "prefer-stable": true,
     "require": {
         "php": ">=8.5",
+        "ext-bcmath": "*",
         "ext-ctype": "*",
         "ext-iconv": "*",
         "babdev/pagerfanta-bundle": "^4.7",

@@ -37,7 +37,7 @@
                             {{ rateRow.name ?: '—' }}
                         </td>
                         <td class="border border-dotted border-zinc-700 px-3 py-1 text-right">
-                            {{ rateRow.value ?: '—' }}
+                            {{ rateRow.value ?: '—' }} {{ rateRow.currency }}
                         </td>
                     </tr>
                 {% endfor %}

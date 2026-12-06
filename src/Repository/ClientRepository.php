@@ -17,7 +17,7 @@ class ClientRepository extends ServiceEntityRepository
     }
 
 
-    public function fetchListRowsSearched(int $limit, ?string $searchTerm): array
+    public function fetchListRowsSearched(int $limit, ?string $searchTerm, int $offset = 0): array
     {
         $queryBuilder = $this->createQueryBuilder('client')
             ->leftJoin('client.projects', 'project')
@@ -25,6 +25,8 @@ class ClientRepository extends ServiceEntityRepository
             ->addSelect('COUNT(DISTINCT project.id) AS projectsCount')
             ->groupBy('client.id')
             ->orderBy('client.name', 'DESC')
+            ->addOrderBy('client.id', 'DESC')
+            ->setFirstResult($offset)
             ->setMaxResults($limit);
 
         if ($searchTerm) {
@@ -61,6 +63,17 @@ class ClientRepository extends ServiceEntityRepository
         unset($row);
 
         return $rows;
+    }
+
+    public function countSearched(?string $searchTerm): int
+    {
+        $queryBuilder = $this->createQueryBuilder('client')->select('COUNT(client.id)');
+        if ($searchTerm) {
+            $queryBuilder->andWhere('client.name LIKE :searchTerm OR client.city LIKE :searchTerm OR client.country LIKE :searchTerm OR client.contactPerson LIKE :searchTerm OR client.contactEmail LIKE :searchTerm')
+                ->setParameter('searchTerm', '%' . $searchTerm . '%');
+        }
+
+        return (int) $queryBuilder->getQuery()->getSingleScalarResult();
     }
 
     /** @param string $key id (digits) OR exact email OR exact name (case-insensitive) */

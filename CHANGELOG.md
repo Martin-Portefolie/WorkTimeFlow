@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Keep pending terminal cell saves intact when Escape is pressed or another cell is clicked before the response arrives.
+
 ### Added
+- Shift+Tab on a selected cell in a paginated terminal table shows the next page (wrapping to page 1) and keeps the selected column.
+- Edit Clients directly in the terminal table (`c.l`): Enter edits a selected cell, Enter saves and Esc cancels. Saving uses the GUI endpoint and shared client validation, shows server errors in the terminal and updates an open GUI row. Address and postal code are now shown in the table; ID and project count stay read-only.
+- Terminal client pagination via `c.l --page=2`, with page counts and previous/next command hints retaining search filters. Pages contain at most 25 clients.
+- Press Tab in the terminal input to move into the latest terminal resource table and Tab again to return, without leaving the terminal first; the last selected cell is remembered. Arrow keys and clicks navigate native HTML cells. Grid commands also target that table when available.
+- Clients pagination with 25 rows per page, optional keyboard cell navigation (`grid on` / `grid off`), and terminal workspace fullscreen (`terminal fullscreen` / `terminal restore`). GUI buttons expose both modes.
+- Each rate has its own currency. The company currency is the default for new rates and can be overridden per rate; changing the default leaves existing rates, amounts and currencies untouched. A migration copies the company currency to existing rates once. Rates used by a project cannot change currency.
 - Editable Projects GUI with inline creation, client/rate/team selection, estimates, payment/archive status, validation and Danish/English browser tests. Client project modals open the editable project panel.
 - Editable user role and active status in the admin GUI, including creation, with server-side protection against self-deactivation and removing your own administrator role.
 - Inline user name/email editing and user creation in the admin GUI, with duplicate-email validation, automatically generated initial passwords delivered through the existing welcome-email queue, and Danish/English browser tests.
@@ -28,6 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - search feature
 
 ### Changed
+- Terminal fullscreen hides the focus/leave tiles so output and tables use the full width (keyboard shortcuts still work).
+- Terminal resource tables show ID and calculated columns (counts, used/remaining time, project names) in a darker read-only style; an amber editing style is prepared for upcoming in-table editing. Purple remains the selection colour.
+- Terminal table results open at the top of the new result instead of scrolling to its last row.
+- Place the terminal fullscreen control alongside command-palette/history hints and make the fullscreen content fill the viewport. Escape continues to leave input focus without changing fullscreen mode.
+- The Company panel is organised as spaced, stacked forms with a heading on top: company name first, then logo, default currency for new rates, a new-rate form with the preselected currency, and the rate list. Enter saves the company name.
 - Apply security patches to 12 Symfony components and PHPUnit to resolve the dependency advisories blocking CI, without changing minor versions.
 - Local Docker dev serves assets live through AssetMapper (no compiled `public/assets` outside prod), and a `tailwind` compose service rebuilds the CSS when templates or assets change.
 - Use descriptive variable and query-alias names in the active admin/terminal implementation and its tests; keep project/team list queries in repositories.

@@ -3,6 +3,7 @@
     role="region"
     aria-label="Admin terminal"
     data-controller="terminal--terminal"
+    data-grid-unavailable="{{ 'grid_navigation.unavailable'|trans }}"
     data-action="keydown@window->terminal--terminal#hotkeys"
     data-terminal--terminal-run-url-value="{{ path('admin_terminal_run') }}"
     data-terminal--terminal-allowlist-value='{{ (is_granted("ROLE_ADMIN")
@@ -29,7 +30,7 @@
     : ["help","ping"]) | json_encode | raw }}'
 >
     <div class="flex min-h-[140px] max-h-[55vh] items-stretch">
-        <div class="flex min-w-0 basis-3/4 flex-col border-r border-zinc-800/80">
+        <div class="flex min-w-0 basis-3/4 flex-col border-r border-zinc-800/80" data-terminal-main>
             <div
                 class="flex-1 space-y-2 overflow-y-auto bg-[#121418] px-4 py-3 text-xs text-zinc-400"
                 data-terminal--terminal-target="output"
@@ -93,6 +94,12 @@
                         >
                         <span>Cycle through previous commands</span>
                     </span>
+                    <span class="inline-flex items-center gap-1.5"><kbd class="rounded border border-zinc-600 px-2 py-1">Tab</kbd> {{ 'grid_navigation.shortcut'|trans }}</span>
+                    <span class="inline-flex items-center gap-1.5"><kbd class="rounded border border-zinc-600 px-2 py-1">Enter</kbd>/<kbd class="rounded border border-zinc-600 px-2 py-1">Esc</kbd> {{ 'grid_navigation.edit'|trans }}</span>
+                    <span class="inline-flex items-center gap-1.5"><kbd class="rounded border border-zinc-600 px-2 py-1">Shift</kbd>+<kbd class="rounded border border-zinc-600 px-2 py-1">Tab</kbd> {{ 'grid_navigation.next_page'|trans }}</span>
+                    <button type="button" data-testid="terminal-fullscreen-toggle" aria-pressed="false"
+                            class="inline-flex items-center gap-1.5 rounded border border-zinc-600 px-2 py-1 hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400"
+                            data-action="terminal--terminal#toggleFullscreen">{{ 'grid_navigation.fullscreen'|trans }}</button>
                 </div>
             </div>
         </div>
@@ -101,6 +108,7 @@
             type="button"
             class="group relative grid shrink-0 basis-[15%] place-items-center overflow-hidden bg-blue-500/90 transition hover:bg-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
             data-action="click->terminal--terminal#focusTile"
+            data-terminal-tile data-testid="terminal-focus-tile"
             aria-label="Focus the terminal"
         >
             <span class="space-y-1 text-center font-semibold leading-normal text-white">
@@ -129,6 +137,7 @@
             type="button"
             class="group relative grid shrink-0 basis-[10%] place-items-center overflow-hidden bg-red-500/90 transition hover:bg-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
             data-action="click->terminal--terminal#blurTile"
+            data-terminal-tile data-testid="terminal-leave-tile"
             aria-label="Leave the terminal"
         >
             <span class="space-y-1 text-center font-semibold leading-tight text-white">
