@@ -1,5 +1,5 @@
 // Navigation operates on semantic table cells; it never replaces table markup.
-// Tab toggles between the terminal input and the latest table; Shift+Tab keeps normal focus order.
+// Tab enters the latest table, then advances between cells; while editing it saves first.
 // Enter edits an editable cell, Enter saves through the row's update URL, Esc cancels.
 // Shift+Tab in a paginated table runs its page command and keeps the selected column.
 export class TerminalTableNavigation {
@@ -101,11 +101,11 @@ export class TerminalTableNavigation {
 
     async saveEdit() {
         const cell = this.editingCell;
-        if (!cell || this.savingEdit) return;
+        if (!cell || this.savingEdit) return false;
         const value = cell.textContent.trim();
         if (value === (cell.dataset.gridValue ?? '')) {
             this.cancelEdit();
-            return;
+            return true;
         }
         const row = cell.parentElement;
         const field = cell.dataset.gridField;
@@ -137,6 +137,7 @@ export class TerminalTableNavigation {
             document.dispatchEvent(new CustomEvent('wtf:grid:saved', {
                 detail: { resource: this.table?.dataset.gridResource, id: row.dataset.gridId, field, value: savedValue },
             }));
+            return true;
         } catch (error) {
             const message = document.createElement('p');
             message.className = 'text-red-400';
@@ -146,6 +147,7 @@ export class TerminalTableNavigation {
             this.output.append(message);
             this.makeEditable(cell);
             cell.focus({ preventScroll: true });
+            return false;
         } finally {
             this.savingEdit = false;
             cell.removeAttribute('aria-busy');
@@ -163,6 +165,7 @@ export class TerminalTableNavigation {
                 this.cancelEdit();
             } else if (event.key === 'Tab') {
                 event.preventDefault();
+                if (!event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) this.saveAndAdvance();
             }
             return;
         }
@@ -181,12 +184,17 @@ export class TerminalTableNavigation {
                 this.setEnabled(true);
             } else if (this.activeCell && event.target === this.activeCell) {
                 event.preventDefault();
-                this.clear();
-                this.input.focus();
+                this.advance(this.activeCell);
             }
             return;
         }
         if (event.target !== this.activeCell) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            this.clear();
+            this.input.focus();
+            return;
+        }
         if (event.key === 'Enter') {
             event.preventDefault();
             this.startEdit(this.activeCell);
@@ -201,6 +209,28 @@ export class TerminalTableNavigation {
         if (!move) return;
         event.preventDefault();
         this.activate(rows[rowIndex + move[0]]?.cells[columnIndex + move[1]]);
+    }
+
+    async saveAndAdvance() {
+        const cell = this.editingCell;
+        if (!await this.saveEdit()) return;
+        this.advance(cell, true);
+    }
+
+    advance(cell, edit = false) {
+        if (this.savingEdit) return;
+        const cells = this.rows.flatMap(row => [...row.cells]);
+        const cellIndex = cells.indexOf(cell);
+        const editableTable = Boolean(this.table?.dataset.gridResource);
+        // A cell that left the table (e.g. re-rendered) must not restart at the first cell.
+        const nextCell = cellIndex < 0 ? null : cells.slice(cellIndex + 1).find(candidate => !editableTable || this.isEditable(candidate));
+        if (nextCell) {
+            this.activate(nextCell);
+            if (edit) this.startEdit(nextCell);
+        } else {
+            this.clear();
+            this.input.focus();
+        }
     }
 
     async changePage(command, columnIndex) {

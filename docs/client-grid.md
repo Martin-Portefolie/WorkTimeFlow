@@ -6,8 +6,12 @@ pages. `--q=search` applies across pages; `--limit` can reduce the page size but
 cannot exceed 25. A page beyond the end resolves to the last page.
 
 In the terminal, press `Tab` in the command input to move into the latest
-resource table (for example after `c.l`), and `Tab` again to return to the input.
-The previously selected cell is remembered while the table is the latest one.
+resource table (for example after `c.l`). On a selected cell, `Tab` moves to the
+next cell (in an editable table: the next editable cell, skipping ID and calculated
+columns and continuing on the next row). After the last cell on the page, focus
+returns to the input; `Tab` never changes page. `Esc` on a selected cell returns
+to the input. The previously selected cell is remembered while the table is the
+latest one.
 Without a table, `Tab` keeps its normal behaviour. `Shift+Tab` on a selected cell
 in a paginated table runs the next page command (shown under the table), keeps the
 selected column and wraps to page 1 after the last page; it is added to history
@@ -18,7 +22,9 @@ boundaries do not wrap. `grid on/off` also target this terminal table when prese
 
 In the Clients terminal table (`c.l`), every client field except ID is editable:
 press `Enter` on a selected cell to edit (amber), `Enter` to save and `Esc` to
-cancel. Clicking elsewhere discards the edit before saving. Once a save is pending,
+cancel. `Tab` while editing saves, waits for the server and opens the next
+editable cell for editing; on an error the cell stays in edit mode. An unchanged
+value advances without saving. `Shift+Tab` is ignored while editing. Clicking elsewhere discards the edit before saving. Once a save is pending,
 Escape and clicks on other cells leave that edit intact until the response arrives.
 Saving posts to the same
 `admin_client_panel` endpoint, CSRF token and `ClientAdminService` validation as

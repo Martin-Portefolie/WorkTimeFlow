@@ -336,13 +336,18 @@ final class AdminBrowserTest extends PantherTestCase
         $this->fill($terminal, 'c.l --page=1');
         $input->sendKeys(WebDriverKeys::ENTER);
         $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-pagination][data-page=\"1\"]").length;') === 2);
-        // Tab moves straight from the command input into the latest table and back.
+        // Tab moves from the command input into the latest table, then to the next cell; Esc leaves.
         $input->sendKeys(WebDriverKeys::TAB);
         $this->browser->waitFor('td[data-grid-active="true"]');
         self::assertSame('TD', $this->browser->executeScript('return document.activeElement.tagName;'));
         $this->browser->getWebDriver()->getKeyboard()->sendKeys(WebDriverKeys::ARROW_RIGHT);
         self::assertSame(1, $this->browser->executeScript('return document.activeElement.cellIndex;'));
         $this->browser->getWebDriver()->getKeyboard()->sendKeys(WebDriverKeys::TAB);
+        self::assertSame(2, $this->browser->executeScript('return document.activeElement.cellIndex;'));
+        self::assertSame(0, $this->browser->executeScript('return document.querySelectorAll("[data-grid-editing=true]").length;'));
+        $this->browser->getWebDriver()->getKeyboard()->sendKeys(WebDriverKeys::ARROW_LEFT);
+        self::assertSame(1, $this->browser->executeScript('return document.activeElement.cellIndex;'));
+        $this->browser->getWebDriver()->getKeyboard()->sendKeys(WebDriverKeys::ESCAPE);
         self::assertSame(0, $this->browser->executeScript('return document.querySelectorAll("td[data-grid-active=true]").length;'));
         self::assertTrue($this->browser->executeScript('return document.activeElement === document.querySelector("[data-terminal--terminal-target=input]");'));
         $this->browser->getWebDriver()->getKeyboard()->sendKeys(WebDriverKeys::TAB);
@@ -439,6 +444,73 @@ final class AdminBrowserTest extends PantherTestCase
         $client = $entityManager->getRepository(Customer::class)->find($clientId);
         self::assertSame('Renamed client', $client->getName());
         self::assertSame('new@example.test', $client->getContactEmail());
+    }
+
+    #[DataProvider('locales')]
+    public function testTerminalTabSavesAndAdvances(string $locale): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $firstClient = (new Customer())->setName('Z Tab client')->setContactPerson('Test')
+            ->setContactEmail('tab@example.test')->setContactPhone('12345678');
+        $entityManager->persist($firstClient);
+        $entityManager->flush();
+        $firstClientId = $firstClient->getId();
+        $this->login($locale);
+        $this->openClients();
+        $terminal = '[data-terminal--terminal-target="input"]';
+        $this->fill($terminal, 'c.l');
+        $input = $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal));
+        $input->sendKeys(WebDriverKeys::ENTER);
+        $row = 'table[data-terminal-grid] tr[data-grid-id="' . $firstClientId . '"]';
+        $this->browser->waitFor($row);
+        $input->sendKeys(WebDriverKeys::TAB);
+        $keyboard = $this->browser->getWebDriver()->getKeyboard();
+        $keyboard->sendKeys(WebDriverKeys::ARROW_RIGHT);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('Z Saved with Tab');
+
+        // A slow save must finish before focus moves; repeated Tab must not skip cells.
+        $this->browser->executeScript('const originalFetch = window.fetch; window.fetch = async (...argumentsList) => { const response = await originalFetch(...argumentsList); await new Promise(resolve => { window.releaseGridSave = resolve; }); window.fetch = originalFetch; return response; };');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return typeof window.releaseGridSave === "function";'));
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        self::assertSame('name', $this->browser->executeScript('return document.activeElement.dataset.gridField;'));
+        $this->browser->executeScript('window.releaseGridSave(); delete window.releaseGridSave;');
+        $this->browser->waitFor($row . ' [data-grid-field="adress"][data-grid-editing="true"]');
+        self::assertSame('Z Saved with Tab', $this->value('[data-client-row="' . $firstClientId . '"] [name="name"]'));
+
+        // Unchanged values still advance, without requiring another edit.
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor($row . ' [data-grid-field="postalCode"][data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        $this->click($row . ' [data-grid-field="contactEmail"]');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('invalid-email');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor('[data-testid="terminal-grid-error"]');
+        self::assertSame('contactEmail', $this->browser->executeScript('return document.activeElement.dataset.gridField;'));
+        self::assertSelectorExists($row . ' [data-grid-field="contactEmail"][data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('SAVED@EXAMPLE.TEST');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor($row . ' [data-grid-field="contactPhone"][data-grid-editing="true"]');
+        self::assertSame('saved@example.test', $this->value('[data-client-row="' . $firstClientId . '"] [name="contactEmail"]'));
+
+        // Skip the calculated count and the next row's ID, then stop at the end of the page.
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $nextRow = 'table[data-terminal-grid] tr[data-grid-id="' . $this->customerId . '"]';
+        $this->browser->waitFor($nextRow . ' [data-grid-field="name"][data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        $this->click($nextRow . ' [data-grid-field="contactPhone"]');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        self::assertTrue($this->browser->executeScript('return document.activeElement === document.querySelector("[data-terminal--terminal-target=input]");'));
+        self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
+        $entityManager->clear();
+        $savedClient = $entityManager->find(Customer::class, $firstClientId);
+        self::assertSame('Z Saved with Tab', $savedClient->getName());
+        self::assertSame('saved@example.test', $savedClient->getContactEmail());
     }
 
     private function select(string $selector, string $value): void

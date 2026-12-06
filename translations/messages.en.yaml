@@ -181,8 +181,8 @@ project:
     calculated: "Calculated budget: %amount%. Press Save to save it."
 grid_navigation:
     invalid_page: 'Page must be a positive integer. For example: c.l --page=2.'
-    shortcut: 'Switch between terminal and table'
-    edit: 'Edit and save cell / cancel'
+    shortcut: 'Enter table / save and next cell'
+    edit: 'Edit and save cell / cancel or back to terminal'
     next_page: 'Next table page'
     toggle: 'Cell navigation on/off'
     pagination: 'Client pages'

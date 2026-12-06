@@ -181,8 +181,8 @@ project:
     calculated: "Beregnet budget: %amount%. Tryk Gem for at gemme."
 grid_navigation:
     invalid_page: 'Sidetal skal være et positivt heltal. Brug fx c.l --page=2.'
-    shortcut: 'Skift mellem terminal og tabel'
-    edit: 'Redigér og gem celle / annullér'
+    shortcut: 'Gå til tabel / gem og næste celle'
+    edit: 'Redigér og gem celle / annullér eller tilbage til terminal'
     next_page: 'Næste side i tabellen'
     toggle: 'Cellenavigation til/fra'
     pagination: 'Kundesider'
