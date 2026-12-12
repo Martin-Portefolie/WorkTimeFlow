@@ -257,7 +257,15 @@ export default class extends Controller {
 
     setFullscreen(enabled) {
         this.element.classList.toggle('terminal-fullscreen', enabled);
-        this.element.querySelector('[data-testid="terminal-fullscreen-toggle"]')?.setAttribute('aria-pressed', String(enabled));
+        const button = this.element.querySelector('[data-testid="terminal-fullscreen-toggle"]');
+        if (button) {
+            const label = enabled ? button.dataset.restoreLabel : button.dataset.expandLabel;
+            button.setAttribute('aria-pressed', String(enabled));
+            button.setAttribute('aria-label', label);
+            button.setAttribute('title', label);
+            button.querySelector('[data-terminal-expand-icon]').hidden = enabled;
+            button.querySelector('[data-terminal-close-icon]').hidden = !enabled;
+        }
     }
 
     externalRun(event) {

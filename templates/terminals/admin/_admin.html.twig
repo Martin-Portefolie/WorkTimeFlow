@@ -31,6 +31,25 @@
 >
     <div class="flex min-h-[140px] max-h-[55vh] items-stretch">
         <div class="flex min-w-0 basis-3/4 flex-col border-r border-zinc-800/80" data-terminal-main>
+            <div class="flex shrink-0 justify-end border-b border-zinc-800/80 px-2 py-1">
+                <button type="button" data-testid="terminal-fullscreen-toggle" aria-pressed="false"
+                        aria-label="{{ 'grid_navigation.expand'|trans }}" title="{{ 'grid_navigation.expand'|trans }}"
+                        data-expand-label="{{ 'grid_navigation.expand'|trans }}"
+                        data-restore-label="{{ 'grid_navigation.restore'|trans }}"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded text-purple-300 hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400"
+                        data-action="terminal--terminal#toggleFullscreen">
+                    <span data-terminal-expand-icon aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M3 3l6 6m12-6-6 6M3 21l6-6m12 6-6-6"/>
+                        </svg>
+                    </span>
+                    <span data-terminal-close-icon aria-hidden="true" hidden>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+                            <path d="m6 6 12 12M18 6 6 18"/>
+                        </svg>
+                    </span>
+                </button>
+            </div>
             <div
                 class="flex-1 space-y-2 overflow-y-auto bg-[#121418] px-4 py-3 text-xs text-zinc-400"
                 data-terminal--terminal-target="output"
@@ -97,9 +116,6 @@
                     <span class="inline-flex items-center gap-1.5"><kbd class="rounded border border-zinc-600 px-2 py-1">Tab</kbd> {{ 'grid_navigation.shortcut'|trans }}</span>
                     <span class="inline-flex items-center gap-1.5"><kbd class="rounded border border-zinc-600 px-2 py-1">Enter</kbd>/<kbd class="rounded border border-zinc-600 px-2 py-1">Esc</kbd> {{ 'grid_navigation.edit'|trans }}</span>
                     <span class="inline-flex items-center gap-1.5"><kbd class="rounded border border-zinc-600 px-2 py-1">Shift</kbd>+<kbd class="rounded border border-zinc-600 px-2 py-1">Tab</kbd> {{ 'grid_navigation.next_page'|trans }}</span>
-                    <button type="button" data-testid="terminal-fullscreen-toggle" aria-pressed="false"
-                            class="inline-flex items-center gap-1.5 rounded border border-zinc-600 px-2 py-1 hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400"
-                            data-action="terminal--terminal#toggleFullscreen">{{ 'grid_navigation.fullscreen'|trans }}</button>
                 </div>
             </div>
         </div>

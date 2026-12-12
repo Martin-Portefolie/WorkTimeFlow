@@ -647,9 +647,20 @@ final class AdminBrowserTest extends PantherTestCase
         $this->fill($terminal, 'grid off');
         $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ENTER);
         self::assertSame(0, $this->browser->executeScript('return document.querySelectorAll("[data-grid-cell]").length;'));
+        // Keep size controls reachable above long output in a short viewport.
+        $this->browser->manage()->window()->setSize(new \Facebook\WebDriver\WebDriverDimension(1100, 600));
+        $this->fill($terminal, 'c.l');
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('table[data-terminal-grid]');
         $this->fill($terminal, 'terminal fullscreen');
         $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ENTER);
         $this->browser->waitFor('.terminal-fullscreen');
+        $toggle = $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-fullscreen-toggle"]'));
+        self::assertSame($locale === 'da' ? 'Gør terminalen mindre' : 'Restore terminal size', $toggle->getAttribute('aria-label'));
+        self::assertTrue($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-terminal-close-icon]'))->isDisplayed());
+        self::assertFalse($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-terminal-expand-icon]'))->isDisplayed());
+        self::assertTrue($this->browser->executeScript('const button = document.querySelector("[data-testid=terminal-fullscreen-toggle]"); const bounds = button.getBoundingClientRect(); return bounds.top >= 0 && bounds.top < 20 && bounds.bottom <= window.innerHeight && bounds.right <= window.innerWidth && bounds.right > window.innerWidth - 30 && button.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));'));
+
         self::assertTrue($this->browser->executeScript('const terminal = document.querySelector(".terminal-fullscreen"); return Math.abs(terminal.firstElementChild.getBoundingClientRect().height - window.innerHeight) < 3;'));
         // The focus/leave tiles are hidden so the output uses the full width.
         self::assertTrue($this->browser->executeScript('const terminal = document.querySelector(".terminal-fullscreen"); return [...terminal.querySelectorAll("[data-terminal-tile]")].every(tile => tile.offsetWidth === 0) && Math.abs(terminal.querySelector("[data-terminal-main]").getBoundingClientRect().width - terminal.getBoundingClientRect().width) < 3;'));
@@ -657,7 +668,12 @@ final class AdminBrowserTest extends PantherTestCase
         self::assertTrue($this->browser->executeScript('return !document.activeElement.matches("[data-terminal--terminal-target=input]") && !!document.querySelector(".terminal-fullscreen");'));
         $this->click('[data-testid="terminal-fullscreen-toggle"]');
         self::assertSame('false', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-fullscreen-toggle"]'))->getAttribute('aria-pressed'));
-        $this->click('[data-testid="terminal-fullscreen-toggle"]');
+        self::assertSame($locale === 'da' ? 'Udvid terminalen' : 'Expand terminal', $toggle->getAttribute('aria-label'));
+        self::assertTrue($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-terminal-expand-icon]'))->isDisplayed());
+        self::assertSelectorExists('table[data-terminal-grid]');
+        // Enter also activates the expand control using the keyboard.
+        $toggle->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('.terminal-fullscreen');
         $this->fill($terminal, 'terminal restore');
         $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ENTER);
         self::assertSame(0, $this->browser->executeScript('return document.querySelectorAll(".terminal-fullscreen").length;'));

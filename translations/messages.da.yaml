@@ -191,3 +191,5 @@ grid_navigation:
     page: 'Side %page% af %pages%'
     unavailable: 'Åbn Clients for at bruge grid on / grid off.'
     fullscreen: 'Fuldskærm til/fra'
+    expand: 'Udvid terminalen'
+    restore: 'Gør terminalen mindre'
