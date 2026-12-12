@@ -15,7 +15,9 @@ latest one.
 Without a table, `Tab` keeps its normal behaviour. `Shift+Tab` on a selected cell
 in a paginated table runs the next page command (shown under the table), keeps the
 selected column and wraps to page 1 after the last page; it is added to history
-like a typed command and is ignored while a wizard step is waiting. Elsewhere,
+like a typed command and is ignored while a wizard step is waiting. In a table
+without further pages it does nothing, so focus never leaves for the browser's
+address bar. Outside a selected cell,
 `Shift+Tab` keeps normal focus order.
 Arrow keys and clicks select native `td` cells inside `table`/`tbody`/`tr`;
 boundaries do not wrap. `grid on/off` also target this terminal table when present.

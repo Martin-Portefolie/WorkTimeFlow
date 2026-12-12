@@ -1,7 +1,7 @@
 // Navigation operates on semantic table cells; it never replaces table markup.
 // Tab enters the latest table, then advances between cells; while editing it saves first.
 // Enter edits an editable cell, Enter saves through the row's update URL, Esc cancels.
-// Shift+Tab in a paginated table runs its page command and keeps the selected column.
+// Shift+Tab on a selected cell runs the page command (if paginated) and keeps the column; it never leaves the table.
 export class TerminalTableNavigation {
     constructor(output, input, runCommand) {
         this.output = output;
@@ -171,10 +171,10 @@ export class TerminalTableNavigation {
         }
         if (event.key === 'Tab' && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
             && this.activeCell && event.target === this.activeCell) {
-            const command = this.table?.dataset.gridPageCommand;
-            if (!command) return;
+            // Shift+Tab never leaves the table for the browser chrome; without pages it does nothing.
             event.preventDefault();
-            this.changePage(command, this.activeCell.cellIndex);
+            const command = this.table?.dataset.gridPageCommand;
+            if (command) this.changePage(command, this.activeCell.cellIndex);
             return;
         }
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;

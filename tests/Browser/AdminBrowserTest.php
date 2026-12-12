@@ -561,6 +561,11 @@ final class AdminBrowserTest extends PantherTestCase
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
         self::assertSame('member.new@example.test', $this->value($guiRow . ' [name="email"]'));
 
+        // Without pages, Shift+Tab keeps focus on the selected cell instead of leaving the table.
+        $keyboard->pressKey(WebDriverKeys::SHIFT);
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $keyboard->releaseKey(WebDriverKeys::SHIFT);
+        self::assertSame('email', $this->browser->executeScript('return document.activeElement.dataset.gridActive === "true" ? document.activeElement.dataset.gridField : null;'));
         self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
