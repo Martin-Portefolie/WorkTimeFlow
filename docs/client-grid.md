@@ -15,7 +15,9 @@ latest one.
 Without a table, `Tab` keeps its normal behaviour. `Shift+Tab` on a selected cell
 in a paginated table runs the next page command (shown under the table), keeps the
 selected column and wraps to page 1 after the last page; it is added to history
-like a typed command and is ignored while a wizard step is waiting. Elsewhere,
+like a typed command and is ignored while a wizard step is waiting. In a table
+without further pages it does nothing, so focus never leaves for the browser's
+address bar. Outside a selected cell,
 `Shift+Tab` keeps normal focus order.
 Arrow keys and clicks select native `td` cells inside `table`/`tbody`/`tr`;
 boundaries do not wrap. `grid on/off` also target this terminal table when present.
@@ -31,7 +33,17 @@ Saving posts to the same
 the GUI row; errors are shown in the terminal and the cell stays in edit mode. The
 cell shows the server-normalised value, and an open Clients GUI row is updated
 unless that field has unsaved changes. ID and the project count are read-only
-(darker cells). Other resource tables are navigable but not editable yet; a table
+(darker cells).
+
+In the Users terminal table (`u.l`, add `--all` to include inactive users), email
+and username are editable in the same way. Cells post to the GUI's
+`admin_user_panel` endpoint with the row's CSRF token and `UserAdminService`
+validation, so duplicate or invalid emails and too short usernames are rejected
+with the translated server error. Emails are saved lower-cased. Roles and active
+status stay read-only in the table; change them in the Users GUI or with
+`u.u`/`u.on`/`u.off`. An open Users GUI row is updated like a Clients row.
+
+Other resource tables are navigable but not editable yet; a table
 becomes editable when its terminal service passes `rowUpdate` to `_resource_list`.
 
 Clients opened from the sidebar uses server pagination with 25 rows per page.

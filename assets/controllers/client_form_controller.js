@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { showStatus, clearStatusTimer } from '../lib/form_status.js';
+import { listenForGridSaves } from '../lib/grid_sync.js';
 
 export default class extends Controller {
     static targets = ['status', 'projectsDialog'];
@@ -22,22 +23,12 @@ export default class extends Controller {
 
     connect() {
         showStatus(this.statusTarget, this.statusTarget.textContent.trim());
-        // Keep an open GUI row in sync with cells saved from the terminal table.
-        this.onGridSaved = event => {
-            const { resource, id, field, value } = event.detail || {};
-            if (resource !== 'clients' || String(id) !== this.element.dataset.clientRow) return;
-            const input = this.element.querySelector(`[name="${field}"]`);
-            if (input && input.value === input.defaultValue) {
-                input.value = value;
-                input.defaultValue = value;
-            }
-        };
-        document.addEventListener('wtf:grid:saved', this.onGridSaved);
+        this.stopGridSync = listenForGridSaves(this.element, 'clients', () => this.element.dataset.clientRow);
     }
 
     disconnect() {
         clearStatusTimer(this.statusTarget);
-        document.removeEventListener('wtf:grid:saved', this.onGridSaved);
+        this.stopGridSync();
     }
 
     async save(event) {

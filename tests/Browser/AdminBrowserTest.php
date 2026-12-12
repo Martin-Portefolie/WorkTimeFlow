@@ -513,6 +513,69 @@ final class AdminBrowserTest extends PantherTestCase
         self::assertSame('saved@example.test', $savedClient->getContactEmail());
     }
 
+    #[DataProvider('locales')]
+    public function testTerminalUserCellEditing(string $locale): void
+    {
+        $this->login($locale);
+        $this->click('[data-testid="nav-users"]');
+        $this->browser->waitForVisibility('[data-testid="users-panel"]');
+        $terminal = '[data-terminal--terminal-target="input"]';
+        $this->fill($terminal, 'u.l --all');
+        $input = $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal));
+        $input->sendKeys(WebDriverKeys::ENTER);
+        $row = 'table[data-terminal-grid] tr[data-grid-id="' . $this->memberId . '"]';
+        $guiRow = '[data-user-row="' . $this->memberId . '"]';
+        $this->browser->waitFor($row);
+        // ID, roles and active status are read-only in the terminal table.
+        self::assertSame(['id', 'roles', 'active'], $this->browser->executeScript('return Array.from(document.querySelectorAll(arguments[0] + " td[data-grid-readonly]"), cell => ["id", "email", "username", "roles", "active"][cell.cellIndex]);', [$row]));
+        $keyboard = $this->browser->getWebDriver()->getKeyboard();
+
+        // Tab skips the member's ID; Tab while editing saves the normalised email and edits the username.
+        $input->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor('td[data-grid-active="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ARROW_DOWN);
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        self::assertSame('email', $this->browser->executeScript('return document.activeElement.dataset.gridField;'));
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('MEMBER.NEW@EXAMPLE.TEST');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor($row . ' [data-grid-field="username"][data-grid-editing="true"]');
+        self::assertSame('member.new@example.test', trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($row . ' td[data-grid-field="email"]'))->getText()));
+        self::assertSame('member.new@example.test', $this->value($guiRow . ' [name="email"]'));
+        $keyboard->sendKeys('Terminal member');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        // The member is the last row, so focus returns to the terminal input.
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement === document.querySelector("[data-terminal--terminal-target=input]");'));
+        self::assertSame('Terminal member', $this->value($guiRow . ' [name="username"]'));
+
+        // A duplicate email is rejected by the shared validation and keeps the cell in edit mode.
+        $input->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor($row . ' td[data-grid-field="username"][data-grid-active="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ARROW_LEFT);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('PANTHER@example.test');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('[data-testid="terminal-grid-error"]');
+        self::assertSame(self::getContainer()->get('translator')->trans('user.email_taken', [], null, $locale), trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'))->getText()));
+        self::assertSelectorExists($row . ' [data-grid-field="email"][data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertSame('member.new@example.test', $this->value($guiRow . ' [name="email"]'));
+
+        // Without pages, Shift+Tab keeps focus on the selected cell instead of leaving the table.
+        $keyboard->pressKey(WebDriverKeys::SHIFT);
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $keyboard->releaseKey(WebDriverKeys::SHIFT);
+        self::assertSame('email', $this->browser->executeScript('return document.activeElement.dataset.gridActive === "true" ? document.activeElement.dataset.gridField : null;'));
+        self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        $member = $entityManager->find(User::class, $this->memberId);
+        self::assertSame('member.new@example.test', $member->getEmail());
+        self::assertSame('Terminal member', $member->getUsername());
+        self::assertFalse($member->isActive());
+    }
+
     private function select(string $selector, string $value): void
     {
         (new WebDriverSelect($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($selector))))->selectByValue($value);
