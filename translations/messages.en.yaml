@@ -191,3 +191,5 @@ grid_navigation:
     page: 'Page %page% of %pages%'
     unavailable: 'Open Clients to use grid on / grid off.'
     fullscreen: 'Toggle fullscreen'
+    expand: 'Expand terminal'
+    restore: 'Restore terminal size'

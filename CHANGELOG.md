@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Keep terminal size controls visible above the output: expand arrows open fullscreen, and a top-right close icon restores the compact terminal.
 - Shift+Tab on a selected cell in a single-page terminal table (e.g. `u.l`) no longer moves focus out of the page to the browser's address bar.
 - Resolve the 33 dependency security advisories blocking CI by updating affected Symfony 8.1 components, UX Icons and Twig, together with required Symfony dependencies.
 - Keep pending terminal cell saves intact when Escape is pressed or another cell is clicked before the response arrives.

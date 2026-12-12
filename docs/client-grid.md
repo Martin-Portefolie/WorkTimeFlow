@@ -62,3 +62,7 @@ remain intact. These commands run locally and are not wizard answers.
 The cell-navigation controller owns selection only. Existing client-form and
 client-list controllers still own saving and creation. No spreadsheet library
 or new build system is introduced.
+
+Use the expand arrows above the terminal output to enter fullscreen. The control
+changes to a close icon in the top-right corner; it restores the compact terminal
+without clearing output. `terminal fullscreen` and `terminal restore` remain available.
