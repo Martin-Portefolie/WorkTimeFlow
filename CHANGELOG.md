@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep pending terminal cell saves intact when Escape is pressed or another cell is clicked before the response arrives.
 
 ### Added
+- Edit users' email and username directly in the terminal table (`u.l`) with Enter/Tab, through the Users GUI endpoint and shared `UserAdminService` validation. Roles and active status stay read-only there. An open Users GUI row follows terminal saves, using the same sync helper as Clients.
 - Excel-style Tab in terminal tables: Tab on a selected cell moves to the next (editable) cell, and Tab while editing saves, waits for the server and opens the next editable cell; errors keep the cell in edit mode. After the last cell on the page focus returns to the terminal input, and Esc on a selected cell returns there too. This replaces the earlier Tab toggle back to the input.
 - Shift+Tab on a selected cell in a paginated terminal table shows the next page (wrapping to page 1) and keeps the selected column.
 - Edit Clients directly in the terminal table (`c.l`): Enter edits a selected cell, Enter saves and Esc cancels. Saving uses the GUI endpoint and shared client validation, shows server errors in the terminal and updates an open GUI row. Address and postal code are now shown in the table; ID and project count stay read-only.

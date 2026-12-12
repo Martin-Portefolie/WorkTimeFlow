@@ -31,7 +31,17 @@ Saving posts to the same
 the GUI row; errors are shown in the terminal and the cell stays in edit mode. The
 cell shows the server-normalised value, and an open Clients GUI row is updated
 unless that field has unsaved changes. ID and the project count are read-only
-(darker cells). Other resource tables are navigable but not editable yet; a table
+(darker cells).
+
+In the Users terminal table (`u.l`, add `--all` to include inactive users), email
+and username are editable in the same way. Cells post to the GUI's
+`admin_user_panel` endpoint with the row's CSRF token and `UserAdminService`
+validation, so duplicate or invalid emails and too short usernames are rejected
+with the translated server error. Emails are saved lower-cased. Roles and active
+status stay read-only in the table; change them in the Users GUI or with
+`u.u`/`u.on`/`u.off`. An open Users GUI row is updated like a Clients row.
+
+Other resource tables are navigable but not editable yet; a table
 becomes editable when its terminal service passes `rowUpdate` to `_resource_list`.
 
 Clients opened from the sidebar uses server pagination with 25 rows per page.

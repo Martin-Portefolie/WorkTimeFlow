@@ -171,14 +171,19 @@ final class TerminalUserService
                     [
                         'key' => 'roles',
                         'label' => 'Roles',
+                        'readonly' => true,
                     ],
                     [
                         'key' => 'active',
                         'label' => 'Active',
+                        'readonly' => true,
                     ],
                 ],
 
                 'rows' => $rows,
+
+                // Cells save through the same endpoint and UserAdminService validation as the GUI.
+                'rowUpdate' => ['route' => 'admin_user_panel', 'tokenPrefix' => 'user_', 'error' => 'user.save_failed'],
             ],
         ];
     }

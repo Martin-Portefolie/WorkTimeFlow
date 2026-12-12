@@ -1,15 +1,18 @@
 import { Controller } from '@hotwired/stimulus';
 import { showStatus, clearStatusTimer } from '../lib/form_status.js';
+import { listenForGridSaves } from '../lib/grid_sync.js';
 
 export default class extends Controller {
     static targets = ['status'];
 
     connect() {
         showStatus(this.statusTarget, this.statusTarget.textContent.trim());
+        this.stopGridSync = listenForGridSaves(this.element, 'users', () => this.element.dataset.userRow);
     }
 
     disconnect() {
         clearStatusTimer(this.statusTarget);
+        this.stopGridSync();
     }
 
     async save(event) {
