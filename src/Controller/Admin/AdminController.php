@@ -257,7 +257,7 @@ final class AdminController extends AbstractController
         ]);
     }
 
-    #[Route('/admin/company/rates/{id}', name: 'admin_company_rate_save', defaults: ['id' => 0], requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/admin/company/rates/{id}', name: 'admin_company_rate_save', requirements: ['id' => '\d+'], defaults: ['id' => 0], methods: ['POST'])]
     public function saveCompanyRate(Request $request, int $id, CompanyAdminService $service, TranslatorInterface $translator): Response
     {
         if (!$this->isCsrfTokenValid('company_rates', $request->request->get('_token'))) {
