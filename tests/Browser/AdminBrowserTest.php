@@ -585,12 +585,16 @@ final class AdminBrowserTest extends PantherTestCase
         $guiName = $guiRow . ' [name="name"]';
         $guiDeadline = $guiRow . ' [name="deadline"]';
         $nameCell = $row . ' td[data-grid-field="name"]';
+        $priorityCell = $row . ' td[data-grid-field="priority"]';
         $deadlineCell = $row . ' td[data-grid-field="deadline"]';
         $estimateCell = $row . ' td[data-grid-field="estimatedMinutes"]';
+        $guiPriority = $guiRow . ' [name="priority"]';
+        $guiPriorityLabel = $guiRow . ' [data-project-priority-label]';
         $guiEstimate = $guiRow . ' [name="estimatedMinutes"]';
+        $translator = self::getContainer()->get('translator');
         $this->browser->waitFor($row);
         $this->browser->waitFor($guiName);
-        self::assertCount(7,$this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector($row . ' td[data-grid-readonly]')));
+        self::assertCount(6,$this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector($row . ' td[data-grid-readonly]')));
         $originalDeadline = $this->value($guiDeadline);
         self::assertSelectorExists($guiRow . ' [data-testid="project-overdue"]');
         $keyboard = $this->browser->getWebDriver()->getKeyboard();
@@ -600,8 +604,19 @@ final class AdminBrowserTest extends PantherTestCase
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys(' Renamed project ');
         $keyboard->sendKeys(WebDriverKeys::TAB);
-        // Tab saves name, skips read-only columns and opens deadline with its ISO value.
+        // Tab saves name, skips the read-only client and opens priority with its stored enum value.
+        $this->browser->waitFor($priorityCell . '[data-grid-editing="true"]');
+        self::assertSame('medium', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame($translator->trans('project.priority_format', [], null, $locale), $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getAttribute('title'));
+        self::assertSame('Renamed project', $this->value($guiName));
+        $keyboard->sendKeys('high');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        // Tab saves priority; the GUI select and its translated row label follow.
         $this->browser->waitFor($deadlineCell . '[data-grid-editing="true"]');
+        self::assertSame('HIGH', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame('high', $this->value($guiPriority));
+        self::assertSame($translator->trans('project.priority.high', [], null, $locale), $this->browser->executeScript('return document.querySelector(arguments[0]).textContent.trim();', [$guiPriorityLabel]));
+        // Deadline opens with its ISO value.
         self::assertSame($originalDeadline, $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
         self::assertSame('Renamed project', $this->value($guiName));
         $keyboard->sendKeys('2099-03-15');
@@ -638,14 +653,17 @@ final class AdminBrowserTest extends PantherTestCase
         $this->shiftTab();
         self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$deadlineCell]));
         $this->shiftTab();
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$priorityCell]));
+        $this->shiftTab();
         self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$nameCell]));
         $this->shiftTab();
         self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$nameCell]));
         $keyboard->sendKeys(WebDriverKeys::TAB);
+        $keyboard->sendKeys(WebDriverKeys::TAB);
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys('2099-03-16');
         $this->shiftTab();
-        $this->browser->waitFor($nameCell . '[data-grid-editing="true"]');
+        $this->browser->waitFor($priorityCell . '[data-grid-editing="true"]');
         self::assertSame('2099-03-16', $this->value($guiDeadline));
         self::assertSame('16/03/2099', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
@@ -673,16 +691,38 @@ final class AdminBrowserTest extends PantherTestCase
         self::assertSelectorExists($nameCell . '[data-grid-editing="true"]');
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
 
-        // Terminal saves preserve unfinished GUI fields, including date inputs.
+        // Priority accepts only the stored enum values; Escape restores the saved display.
+        $this->click($priorityCell);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('urgent');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-grid-error]").length === 4;'));
+        $errors = $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'));
+        self::assertSame($translator->trans('project.invalid.priority', [], null, $locale), trim($errors[3]->getText()));
+        self::assertSelectorExists($priorityCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertSame('HIGH', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame('high', $this->value($guiPriority));
+
+        // Terminal saves preserve unfinished GUI fields, including date inputs and selects.
         $this->fill($guiName, 'Unsaved GUI name');
+        $this->browser->executeScript('document.querySelector(arguments[0]).value = "low";', [$guiPriority]);
         $this->browser->executeScript('document.querySelector(arguments[0]).value = "2099-04-15";', [$guiDeadline]);
         $this->browser->executeScript('const slider = document.querySelector(arguments[0]); slider.value = "10"; slider.dispatchEvent(new Event("input", { bubbles: true }));', [$guiRow . ' [data-testid="project-field-estimatedHours"]']);
         self::assertSame('600', $this->value($guiEstimate));
+        // Tab returns to the last selected cell (priority). Move back to the project name.
         $input->sendKeys(WebDriverKeys::TAB);
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$priorityCell]));
+        $this->shiftTab();
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$nameCell]));
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys('Terminal project');
         $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor($priorityCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys('critical');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
         $this->browser->waitFor($deadlineCell . '[data-grid-editing="true"]');
+        self::assertSame('CRITICAL', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
         $keyboard->sendKeys('2099-05-15');
         $keyboard->sendKeys(WebDriverKeys::TAB);
         $this->browser->waitFor($estimateCell . '[data-grid-editing="true"]');
@@ -691,6 +731,8 @@ final class AdminBrowserTest extends PantherTestCase
         $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$estimateCell]));
         self::assertSame('24h 1m', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($estimateCell))->getText());
         self::assertSame('Unsaved GUI name', $this->value($guiName));
+        self::assertSame('low', $this->value($guiPriority));
+        self::assertSame($translator->trans('project.priority.high', [], null, $locale), $this->browser->executeScript('return document.querySelector(arguments[0]).textContent.trim();', [$guiPriorityLabel]));
         self::assertSame('2099-04-15', $this->value($guiDeadline));
         self::assertSame('600', $this->value($guiEstimate));
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
@@ -702,6 +744,7 @@ final class AdminBrowserTest extends PantherTestCase
         $project = $entityManager->find(Project::class, $this->activeProjectId);
         self::assertSame('Terminal project', $project->getName());
         self::assertSame('2099-05-15', $project->getDeadline()->format('Y-m-d'));
+        self::assertSame(\App\Enum\Priority::CRITICAL, $project->getPriority());
         self::assertSame(1441, $project->getEstimatedMinutes());
         self::assertSame($this->customerId, $project->getClient()->getId());
         self::assertSame('Standard', $project->getRate()->getName());
@@ -710,6 +753,94 @@ final class AdminBrowserTest extends PantherTestCase
         $this->browser->wait()->until(fn () => $this->value($guiName) === 'Terminal project');
         self::assertSame('2099-05-15', $this->value($guiDeadline));
         self::assertSame('1441', $this->value($guiEstimate));
+    }
+
+    #[DataProvider('locales')]
+    public function testTerminalProjectPriorityDropdown(string $locale): void
+    {
+        $this->login($locale);
+        $terminal = '[data-terminal--terminal-target="input"]';
+        $this->fill($terminal, 'p.l');
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ENTER);
+        $row = 'table[data-terminal-grid] tr[data-grid-id="' . $this->activeProjectId . '"]';
+        $priorityCell = $row . ' td[data-grid-field="priority"]';
+        $deadlineCell = $row . ' td[data-grid-field="deadline"]';
+        $listbox = '[data-testid="terminal-grid-options"]';
+        $guiPriority = '[data-project-row="' . $this->activeProjectId . '"] [name="priority"]';
+        $translator = self::getContainer()->get('translator');
+        $keyboard = $this->browser->getWebDriver()->getKeyboard();
+        $visibleOptions = fn (): array => $this->browser->executeScript('return [...document.querySelectorAll(arguments[0] + " [role=option]:not([hidden])")].map(option => option.dataset.gridOptionValue);', [$listbox]);
+        $highlightedValue = fn (): ?string => $this->browser->executeScript('const id = document.querySelector(arguments[0]).getAttribute("aria-activedescendant"); return id ? document.getElementById(id).dataset.gridOptionValue : null;', [$priorityCell]);
+        $this->browser->waitFor($row);
+        $this->browser->waitFor($guiPriority);
+
+        // Only Priority has a dropdown; Client stays read-only without options.
+        self::assertCount(1, $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector($listbox)));
+        self::assertSame(['priority'], $this->browser->executeScript('return [...document.querySelectorAll(arguments[0])].map(cell => cell.dataset.gridField);', [$row . ' td[data-grid-options]']));
+        self::assertSame($translator->trans('project.fields.priority', [], null, $locale), $this->browser->executeScript('return document.querySelector(arguments[0]).getAttribute("aria-label");', [$listbox]));
+        self::assertSelectorNotExists($listbox . ':not([hidden])');
+
+        // Enter opens the combobox with all enum values and the stored value highlighted.
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::TAB);
+        $this->click($priorityCell);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        self::assertSelectorExists($priorityCell . '[data-grid-editing="true"]');
+        $this->browser->waitForVisibility($listbox);
+        self::assertSame(['low', 'medium', 'high', 'critical'], $visibleOptions());
+        self::assertSame('medium', $highlightedValue());
+        self::assertSame('combobox', $this->browser->executeScript('return document.querySelector(arguments[0]).getAttribute("role");', [$priorityCell]));
+        self::assertSame('true', $this->browser->executeScript('return document.querySelector(arguments[0]).getAttribute("aria-expanded");', [$priorityCell]));
+        // The translated label accompanies the value (English labels equal the value and are not repeated).
+        self::assertStringContainsStringIgnoringCase($translator->trans('project.priority.high', [], null, $locale), $this->browser->executeScript('return document.querySelector(arguments[0] + " [data-grid-option-value=high]").textContent;', [$listbox]));
+
+        // Keyboard: Arrow Down highlights the next value and Enter saves it.
+        $keyboard->sendKeys(WebDriverKeys::ARROW_DOWN);
+        self::assertSame('high', $highlightedValue());
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$priorityCell]));
+        self::assertSame('HIGH', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame('high', $this->value($guiPriority));
+        self::assertSelectorNotExists($listbox . ':not([hidden])');
+        self::assertFalse($this->browser->executeScript('return document.querySelector(arguments[0]).hasAttribute("role");', [$priorityCell]));
+
+        // Direct typing: the list filters while typing, and Tab saves the typed value.
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitForVisibility($listbox);
+        $keyboard->sendKeys('crit');
+        self::assertSame(['critical'], $visibleOptions());
+        self::assertNull($highlightedValue());
+        $keyboard->sendKeys('ical');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor($deadlineCell . '[data-grid-editing="true"]');
+        self::assertSame('CRITICAL', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame('critical', $this->value($guiPriority));
+        self::assertSelectorNotExists($listbox . ':not([hidden])');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+
+        // Text without a matching option closes the list and is still rejected by the server.
+        $this->click($priorityCell);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitForVisibility($listbox);
+        $keyboard->sendKeys('urgent');
+        self::assertSelectorNotExists($listbox . ':not([hidden])');
+        self::assertSame('false', $this->browser->executeScript('return document.querySelector(arguments[0]).getAttribute("aria-expanded");', [$priorityCell]));
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('[data-testid="terminal-grid-error"]');
+        self::assertSame($translator->trans('project.invalid.priority', [], null, $locale), trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'))->getText()));
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertSame('CRITICAL', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+
+        // Mouse: clicking an option saves it and keeps the cell selected.
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->click($listbox . ' [data-grid-option-value="low"]');
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$priorityCell]));
+        self::assertSame('LOW', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame('low', $this->value($guiPriority));
+        self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        self::assertSame(\App\Enum\Priority::LOW, $entityManager->find(Project::class, $this->activeProjectId)->getPriority());
     }
 
     private function shiftTab(): void

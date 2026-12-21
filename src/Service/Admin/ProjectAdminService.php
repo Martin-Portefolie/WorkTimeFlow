@@ -41,8 +41,7 @@ final class ProjectAdminService
         $client = ctype_digit($clientId) ? $this->clients->find((int) $clientId) : null;
         if (!$client) $this->invalid('client');
         $deadline = $this->validateDeadline($data['deadline'] ?? null);
-        $priority = Priority::tryFrom($this->text($data, 'priority'));
-        if (!$priority) $this->invalid('priority');
+        $priority = $this->validatePriority($data);
         $rateId = $this->text($data, 'rate');
         $rate = $rateId !== '' && ctype_digit($rateId) ? $this->rates->find((int) $rateId) : null;
         if ($rateId !== '' && !$rate) $this->invalid('rate');
@@ -81,18 +80,30 @@ final class ProjectAdminService
     {
         $hasName = array_key_exists('name', $data);
         $hasDeadline = array_key_exists('deadline', $data);
+        $hasPriority = array_key_exists('priority', $data);
         $hasEstimatedMinutes = array_key_exists('estimatedMinutes', $data);
-        if (!$hasName && !$hasDeadline && !$hasEstimatedMinutes) {
+        if (!$hasName && !$hasDeadline && !$hasPriority && !$hasEstimatedMinutes) {
             throw new \InvalidArgumentException('project.nothing_to_update');
         }
         // Validate every submitted field before changing any value.
         $name = $hasName ? $this->validateName($data['name']) : null;
         $deadline = $hasDeadline ? $this->validateDeadline($data['deadline']) : null;
+        $priority = $hasPriority ? $this->validatePriority($data) : null;
         $estimatedMinutes = $hasEstimatedMinutes ? $this->validateEstimatedMinutes($data) : null;
         if ($hasName) $project->setName($name);
         if ($hasDeadline) $project->setDeadline($deadline);
+        if ($hasPriority) $project->setPriority($priority);
         if ($hasEstimatedMinutes) $project->setEstimatedTime($estimatedMinutes);
         $this->entityManager->flush();
+    }
+
+    // Only the stored enum values are accepted, so the GUI select and terminal text share one rule.
+    private function validatePriority(array $data): Priority
+    {
+        $priority = Priority::tryFrom($this->text($data, 'priority'));
+        if (!$priority) $this->invalid('priority');
+
+        return $priority;
     }
 
     // Whole minutes keep the stored precision; an empty value clears the estimate.

@@ -1,0 +1,16 @@
+{# Dropdown for one enum terminal column. terminal_grid_options.js shows, filters and
+   positions it under the edited cell. Each option shows the value the cell saves (what
+   you can also type) and its translated label when that adds information. #}
+<ul id="{{ listboxId }}" role="listbox" aria-label="{{ label }}" hidden
+    data-grid-options-list data-testid="terminal-grid-options"
+    class="fixed z-[110] max-h-56 overflow-y-auto border border-zinc-700 bg-zinc-950 py-1 text-xs text-zinc-200 shadow-xl">
+    {% for option in options %}
+        {% set optionLabel = option.label|default(option.value)|trans %}
+        <li id="{{ listboxId }}-{{ loop.index }}" role="option" aria-selected="false"
+            data-grid-option-value="{{ option.value }}" data-testid="terminal-grid-option"
+            class="flex cursor-pointer gap-3 whitespace-nowrap px-3 py-1 hover:bg-zinc-800">
+            <span class="font-mono">{{ option.value }}</span>
+            {% if optionLabel|lower != option.value|lower %}<span class="text-zinc-400">{{ optionLabel }}</span>{% endif %}
+        </li>
+    {% endfor %}
+</ul>

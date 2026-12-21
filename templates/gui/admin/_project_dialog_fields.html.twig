@@ -1,7 +1,7 @@
 {% if category == 'details' %}
     <label class="block" for="{{ formId }}_description">{{ 'project.fields.description'|trans }}</label>
     <textarea form="{{ formId }}" id="{{ formId }}_description" name="description" maxlength="255" data-testid="project-field-description" class="{{ inputClass }}">{{ project.description }}</textarea>
-    <div class="space-y-1"><label class="block" for="{{ formId }}_priority">{{ 'project.fields.priority'|trans }}</label><select form="{{ formId }}" id="{{ formId }}_priority" name="priority" data-testid="project-field-priority" aria-label="{{ 'project.fields.priority'|trans }}" class="{{ inputClass }}">
+    <div class="space-y-1"><label class="block" for="{{ formId }}_priority">{{ 'project.fields.priority'|trans }}</label><select form="{{ formId }}" id="{{ formId }}_priority" name="priority" data-grid-display-value="{{ project.priority.value|upper }}" data-testid="project-field-priority" aria-label="{{ 'project.fields.priority'|trans }}" class="{{ inputClass }}">
         {% for priority in priorities %}<option value="{{ priority.value }}" {% if project.priority.value == priority.value %}selected{% endif %}>{{ ('project.priority.' ~ priority.value)|trans }}</option>{% endfor %}
     </select></div>
     <div class="space-y-1"><label class="block" for="{{ formId }}_archived">{{ 'project.fields.archived'|trans }}</label><select form="{{ formId }}" id="{{ formId }}_archived" name="archived" data-testid="project-field-archived" aria-label="{{ 'project.fields.archived'|trans }}" class="{{ inputClass }}">

@@ -32,6 +32,11 @@ body {
         background-color: rgb(245 158 11 / 0.1);
         caret-color: auto;
     }
+    /* Highlighted option in a terminal cell dropdown, chosen with the arrow keys. */
+    [data-grid-options-list] [aria-selected="true"] {
+        background-color: rgb(245 158 11 / 0.2);
+        color: #fbbf24;
+    }
 
     .terminal-fullscreen {
         position: fixed !important;

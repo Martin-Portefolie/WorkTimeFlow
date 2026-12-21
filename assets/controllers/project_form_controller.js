@@ -11,13 +11,18 @@ export default class extends Controller {
                 this.syncEstimateDisplay(savedRow);
                 return;
             }
-            if (field !== 'deadline') return;
-            const status = savedRow?.querySelector('[data-project-deadline-status]');
-            if (status) this.element.querySelector('[data-project-deadline-status]')?.replaceWith(status.cloneNode(true));
+            // The row summary shows the translated priority next to the synced select.
+            if (field === 'priority') this.copyFromSavedRow(savedRow, '[data-project-priority-label]');
+            if (field === 'deadline') this.copyFromSavedRow(savedRow, '[data-project-deadline-status]');
         });
         this.statusTargets.forEach(status => showStatus(status, status.textContent.trim()));
         const category = this.element.dataset.openCategory;
         if (category) this.dialogTargets.find(dialog => dialog.dataset.category === category)?.showModal();
+    }
+
+    copyFromSavedRow(savedRow, selector) {
+        const savedElement = savedRow?.querySelector(selector);
+        if (savedElement) this.element.querySelector(selector)?.replaceWith(savedElement.cloneNode(true));
     }
 
     disconnect() {

@@ -112,6 +112,7 @@ user:
 project:
     deadline_format: "Enter a date as YYYY-MM-DD, e.g. 2027-03-15."
     estimated_minutes_format: "Enter whole minutes, e.g. 150 for 2h 30m. Leave empty to clear the estimate."
+    priority_format: "Enter low, medium, high or critical, or choose with the arrow keys."
     nothing_to_update: "No project fields to save."
     title: "Projects"
     create: "New project"

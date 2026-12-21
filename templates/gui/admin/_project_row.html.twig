@@ -20,7 +20,7 @@
             {% endif %}
         </div>
     </td>
-    <td class="p-2 text-zinc-500"><span class="block">{{ ('project.priority.' ~ project.priority.value)|trans }}</span><span class="block">{{ (project.archived ? 'project.archived' : 'project.active')|trans }}</span></td>
+    <td class="p-2 text-zinc-500"><span class="block" data-project-priority-label>{{ ('project.priority.' ~ project.priority.value)|trans }}</span><span class="block">{{ (project.archived ? 'project.archived' : 'project.active')|trans }}</span></td>
     <td class="p-2">
         <div class="flex flex-wrap gap-2">
             {% for category in ['details', 'budget', 'teams', 'todos'] %}

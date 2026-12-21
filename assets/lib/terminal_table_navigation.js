@@ -2,6 +2,10 @@
 // Tab enters the latest table, then advances between cells; while editing it saves first.
 // Enter edits an editable cell, Enter saves through the row's update URL, Esc cancels.
 // Shift+Tab moves backwards through editable cells, saving first while editing.
+// Enum cells (e.g. project priority) also open a dropdown: Arrow Up/Down highlight
+// an option, Enter/Tab or a click save it; typing filters the list and saves the text.
+import { TerminalGridOptions } from './terminal_grid_options.js';
+
 export class TerminalTableNavigation {
     constructor(output, input) {
         this.output = output;
@@ -70,6 +74,9 @@ export class TerminalTableNavigation {
         // Clicking elsewhere discards the edit without pulling focus back.
         this.onEditBlur = () => { if (!this.savingEdit && this.editingCell === cell) this.finishEdit(cell); };
         cell.addEventListener('blur', this.onEditBlur);
+        const listbox = cell.dataset.gridOptions ? document.getElementById(cell.dataset.gridOptions) : null;
+        // Picking an option with the mouse saves like Enter and keeps the cell selected.
+        this.cellOptions = listbox ? new TerminalGridOptions(cell, listbox, () => this.saveEdit()) : null;
     }
 
     makeEditable(cell) {
@@ -82,6 +89,8 @@ export class TerminalTableNavigation {
 
     finishEdit(cell, displayValue = null) {
         cell.removeEventListener('blur', this.onEditBlur);
+        this.cellOptions?.close();
+        this.cellOptions = null;
         cell.removeAttribute('contenteditable');
         delete cell.dataset.gridEditing;
         if (displayValue === null) cell.replaceChildren(...this.originalNodes);
@@ -101,6 +110,7 @@ export class TerminalTableNavigation {
     async saveEdit() {
         const cell = this.editingCell;
         if (!cell || this.savingEdit) return false;
+        this.cellOptions?.applyHighlighted();
         const value = cell.textContent.trim();
         if (value === (cell.dataset.gridValue ?? '')) {
             this.cancelEdit();
@@ -166,6 +176,9 @@ export class TerminalTableNavigation {
             } else if (event.key === 'Tab') {
                 event.preventDefault();
                 if (!event.ctrlKey && !event.metaKey && !event.altKey) this.saveAndAdvance(event.shiftKey ? -1 : 1);
+            } else if (this.cellOptions && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+                event.preventDefault();
+                this.cellOptions.move(event.key === 'ArrowDown' ? 1 : -1);
             }
             return;
         }

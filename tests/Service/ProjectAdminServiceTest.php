@@ -187,6 +187,51 @@ final class ProjectAdminServiceTest extends TestCase
         self::assertSame(90, $project->getEstimatedMinutes());
     }
 
+    public function testPriorityUpdateKeepsOtherData(): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::once())->method('flush');
+        $entityManager->expects(self::never())->method('persist');
+        $deadline = new \DateTime('2027-03-15');
+        $project = (new Project())->setName('Original')->setDeadline($deadline)
+            ->setEstimatedTime(90)->setEstimatedBudget('1250.50');
+        $this->service($entityManager, new Client(), new Rate(), new Team())
+            ->updateDetails($project, ['priority' => ' critical ']);
+        self::assertSame(\App\Enum\Priority::CRITICAL, $project->getPriority());
+        self::assertSame('Original', $project->getName());
+        self::assertSame($deadline, $project->getDeadline());
+        self::assertSame(90, $project->getEstimatedMinutes());
+        self::assertSame('1250.50', $project->getEstimatedBudget());
+    }
+
+    public static function invalidPriorities(): iterable
+    {
+        yield [''];
+        yield ['urgent'];
+        yield ['HIGH'];
+        yield ['høj'];
+        yield ['3'];
+        yield [null];
+        yield [['high']];
+    }
+
+    #[DataProvider('invalidPriorities')]
+    public function testInvalidPriorityDoesNotPartiallyUpdateName(mixed $priority): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::never())->method('flush');
+        $project = (new Project())->setName('Original');
+        try {
+            $this->service($entityManager, new Client(), new Rate(), new Team())
+                ->updateDetails($project, ['name' => 'Changed', 'priority' => $priority]);
+            self::fail('Invalid priority accepted.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertSame('project.invalid.priority', $exception->getMessage());
+        }
+        self::assertSame('Original', $project->getName());
+        self::assertSame(\App\Enum\Priority::MEDIUM, $project->getPriority());
+    }
+
     public static function invalidNames(): iterable
     {
         yield [''];

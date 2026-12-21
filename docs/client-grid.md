@@ -44,16 +44,25 @@ status stay read-only in the table; change them in the Users GUI or with
 The `p.l` command opens the current Projects GUI panel with the same filtered
 projects and ordering as the terminal results. In the terminal table, project names
 and deadlines are editable with the same Tab/Enter/Esc workflow. The existing project GUI endpoint checks CSRF and uses
-`ProjectAdminService` validation. Tab advances from name to deadline, skipping the
-read-only columns. Dates are edited as `YYYY-MM-DD` and displayed as `DD/MM/YYYY`
+`ProjectAdminService` validation. Tab advances from name to priority and deadline, skipping the
+read-only columns. Priority is edited as `low`, `medium`, `high` or `critical`
+(the same values as the GUI select) and displayed as e.g. `HIGH` after saving;
+other text, including translated labels, is rejected. While editing priority, a dropdown
+under the cell lists the four values with their translated labels. Typing filters the list
+and saves the typed text; Arrow Up/Down highlight an option and Enter/Tab save it; clicking
+an option saves it. The stored value starts highlighted, and Esc cancels the edit. The cell
+is an ARIA combobox while editing; focus never leaves it. Only enum fields get a dropdown:
+Client stays read-only in the terminal table. A column gets one when its terminal service
+passes `options` (value + translation key) for it. Dates are edited as `YYYY-MM-DD` and displayed as `DD/MM/YYYY`
 after saving. Invalid dates keep the editor open; Esc restores the saved display.
 The estimate (`Est.`) follows deadline. It is edited as whole minutes, e.g. `150`,
 and displayed as `2h 30m` after saving; an empty value clears it. Hours notation
 such as `2h` is rejected, so stored minute precision is never rounded.
 A cell save changes only the submitted field, preserving relations, other estimates and
 status. An open Projects GUI row follows the saved
-name, deadline or estimate unless that field has an unsaved edit (for the estimate:
-a moved hours slider). The GUI overdue warning follows a synchronized deadline.
+name, priority, deadline or estimate unless that field has an unsaved edit (for the estimate:
+a moved hours slider). Select fields count as unsaved when their value differs from the
+rendered selected option. The GUI priority label and overdue warning follow synchronized values.
 Used and Remaining in the terminal table are recalculated on the next `p.l`.
 All other project columns remain read-only for now; edit them through the Projects GUI.
 

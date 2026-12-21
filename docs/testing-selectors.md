@@ -57,6 +57,11 @@ Field identifiers use the entity field names: `name`, `contactPerson`,
 The client detail view reached through the terminal uses `client-details` with
 `data-client-id`, and the same field/save identifiers scoped to that detail view.
 
+Terminal enum dropdowns (currently project priority in `p.l`) use
+`[data-testid="terminal-grid-options"]` for the listbox and
+`[data-testid="terminal-grid-option"][data-grid-option-value="high"]` for an option.
+The edited cell carries `data-grid-options` with the listbox ID; it is hidden until editing.
+
 ## Waiting for updates
 
 - Use visibility checks for dialogs: their contents exist while closed.

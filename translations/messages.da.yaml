@@ -112,6 +112,7 @@ user:
 project:
     deadline_format: "Skriv dato som ÅÅÅÅ-MM-DD, fx 2027-03-15."
     estimated_minutes_format: "Skriv hele minutter, fx 150 for 2h 30m. Tomt felt fjerner estimatet."
+    priority_format: "Skriv low, medium, high eller critical (lav, mellem, høj, kritisk), eller vælg med piletasterne."
     nothing_to_update: "Ingen projektfelter at gemme."
     title: "Projekter"
     create: "Nyt projekt"
