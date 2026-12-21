@@ -70,8 +70,6 @@ final class TerminalClientService
                 'pages' => $pages,
                 'previousCommand' => $page > 1 ? 'c.l --page=' . ($page - 1) . $commandSuffix : null,
                 'nextCommand' => $page < $pages ? 'c.l --page=' . ($page + 1) . $commandSuffix : null,
-                // Shift+Tab in the table cycles forward and wraps to page 1 after the last page.
-                'pageCycleCommand' => $pages > 1 ? 'c.l --page=' . ($page < $pages ? $page + 1 : 1) . $commandSuffix : null,
             ],
         ];
     }

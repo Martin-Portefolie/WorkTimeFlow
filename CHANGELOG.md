@@ -8,18 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Shift+Tab moves backwards through terminal table cells, skipping read-only fields and saving before moving while editing. It replaces the former page-cycling shortcut; use the displayed commands to change pages.
+- Keep Tab focus on the final terminal table cell after saving or navigating, including project deadlines. Esc still returns to the terminal input.
 - Keep terminal size controls visible above the output: expand arrows open fullscreen, and a top-right close icon restores the compact terminal.
-- Shift+Tab on a selected cell in a single-page terminal table (e.g. `u.l`) no longer moves focus out of the page to the browser's address bar.
 - Resolve the 33 dependency security advisories blocking CI by updating affected Symfony 8.1 components, UX Icons and Twig, together with required Symfony dependencies.
 - Keep pending terminal cell saves intact when Escape is pressed or another cell is clicked before the response arrives.
 
 ### Added
+- Edit project names and deadlines in terminal tables (`p.l`) with Tab/Enter/Esc, shared GUI validation and synchronization that preserves unsaved GUI edits. Deadlines use ISO dates while editing, retain formatted display after saving, and update the GUI overdue warning. Other project fields remain read-only in the terminal table; `p.l` opens the current Projects GUI with matching filters and ordering.
 - Edit users' email and username directly in the terminal table (`u.l`) with Enter/Tab, through the Users GUI endpoint and shared `UserAdminService` validation. Roles and active status stay read-only there. An open Users GUI row follows terminal saves, using the same sync helper as Clients.
-- Excel-style Tab in terminal tables: Tab on a selected cell moves to the next (editable) cell, and Tab while editing saves, waits for the server and opens the next editable cell; errors keep the cell in edit mode. After the last cell on the page focus returns to the terminal input, and Esc on a selected cell returns there too. This replaces the earlier Tab toggle back to the input.
-- Shift+Tab on a selected cell in a paginated terminal table shows the next page (wrapping to page 1) and keeps the selected column.
+- Excel-style Tab in terminal tables: Tab on a selected cell moves to the next (editable) cell, and Tab while editing saves, waits for the server and opens the next editable cell; errors keep the cell in edit mode. After the last cell on the page focus stays in the table; Esc on a selected cell returns to the terminal input. This replaces the earlier Tab toggle back to the input.
 - Edit Clients directly in the terminal table (`c.l`): Enter edits a selected cell, Enter saves and Esc cancels. Saving uses the GUI endpoint and shared client validation, shows server errors in the terminal and updates an open GUI row. Address and postal code are now shown in the table; ID and project count stay read-only.
 - Terminal client pagination via `c.l --page=2`, with page counts and previous/next command hints retaining search filters. Pages contain at most 25 clients.
-- Press Tab in the terminal input to move into the latest terminal resource table and Tab again to return, without leaving the terminal first; the last selected cell is remembered. Arrow keys and clicks navigate native HTML cells. Grid commands also target that table when available.
+- Press Tab in the terminal input to move into the latest terminal resource table and Esc on a selected cell to return, without leaving the terminal first; the last selected cell is remembered. Arrow keys and clicks navigate native HTML cells. Grid commands also target that table when available.
 - Clients pagination with 25 rows per page, optional keyboard cell navigation (`grid on` / `grid off`), and terminal workspace fullscreen (`terminal fullscreen` / `terminal restore`). GUI buttons expose both modes.
 - Each rate has its own currency. The company currency is the default for new rates and can be overridden per rate; changing the default leaves existing rates, amounts and currencies untouched. A migration copies the company currency to existing rates once. Rates used by a project cannot change currency.
 - Editable Projects GUI with inline creation, client/rate/team selection, estimates, payment/archive status, validation and Danish/English browser tests. Client project modals open the editable project panel.
@@ -42,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - search feature
 
 ### Changed
+- Group the `Rate` entity properties before its accessors, with accessors following property order.
 - Terminal fullscreen hides the focus/leave tiles so output and tables use the full width (keyboard shortcuts still work).
 - Terminal resource tables show ID and calculated columns (counts, used/remaining time, project names) in a darker read-only style; an amber editing style is prepared for upcoming in-table editing. Purple remains the selection colour.
 - Terminal table results open at the top of the new result instead of scrolling to its last row.

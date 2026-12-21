@@ -14,28 +14,7 @@
 
 {% elseif view == 'projects/list' %}
 
-    <div class="p-6">
-        <div class="mb-4 flex items-center justify-between">
-            <div>
-                <h2 class="text-lg text-emerald-500 dark:text-emerald-400">
-                    {{ data.title|default('Projects') }}
-                </h2>
-
-                <p class="mt-1 text-xs text-zinc-500">
-                    Showing max 10 rows. Pagination comes next.
-                </p>
-            </div>
-
-            <span class="text-xs text-zinc-500">
-                {{ data.rows|default([])|length }} shown
-            </span>
-        </div>
-
-        {% include 'gui/admin/components/_table.html.twig' with {
-            data: data,
-            emptyLabel: 'No projects found.'
-        } %}
-    </div>
+    {% include 'gui/admin/_projects_list.html.twig' with {projects: data.projectEntities|default([])} %}
 
 {% elseif view == 'teams/list' %}
 

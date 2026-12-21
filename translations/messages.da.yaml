@@ -110,6 +110,8 @@ user:
         email: "Indtast en gyldig email på højst 180 tegn."
 
 project:
+    deadline_format: "Skriv dato som ÅÅÅÅ-MM-DD, fx 2027-03-15."
+    nothing_to_update: "Ingen projektfelter at gemme."
     title: "Projekter"
     create: "Nyt projekt"
     help: "Redigér direkte og tryk Gem. Åbn kategorierne for detaljer, budget, teams og tidslogs. Op til 100 projekter, inklusive arkiverede."
@@ -180,6 +182,7 @@ project:
     hours_help: "0–500 timer i trin på 5 timer. Det gemte tidsestimat bevares, indtil du flytter slideren."
     calculated: "Beregnet budget: %amount%. Tryk Gem for at gemme."
 grid_navigation:
+    previous_cell: 'Forrige celle / gem og gå tilbage'
     invalid_page: 'Sidetal skal være et positivt heltal. Brug fx c.l --page=2.'
     shortcut: 'Gå til tabel / gem og næste celle'
     edit: 'Redigér og gem celle / annullér eller tilbage til terminal'

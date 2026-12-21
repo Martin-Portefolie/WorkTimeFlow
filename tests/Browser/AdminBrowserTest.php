@@ -354,23 +354,16 @@ final class AdminBrowserTest extends PantherTestCase
         $this->browser->waitFor('td[data-grid-active="true"]');
         self::assertSame(1, $this->browser->executeScript('return document.activeElement.cellIndex;'));
 
-        // Shift+Tab in the table runs the next page command, keeps the column and wraps to page 1.
-        $pageCount = fn (int $page) => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-pagination][data-page=\"' . $page . '\"]").length;');
-        $shiftTab = function (): void {
-            $keyboard = $this->browser->getWebDriver()->getKeyboard();
-            $keyboard->pressKey(WebDriverKeys::SHIFT);
-            $keyboard->sendKeys(WebDriverKeys::TAB);
-            $keyboard->releaseKey(WebDriverKeys::SHIFT);
-        };
-        $shiftTab();
-        $this->browser->wait()->until(fn () => $pageCount(2) === 2);
-        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches("td[data-grid-active=true]");'));
+        // Shift+Tab stays at the first editable cell, then crosses rows backwards without changing page.
+        $this->shiftTab();
         self::assertSame(1, $this->browser->executeScript('return document.activeElement.cellIndex;'));
-        self::assertTrue($this->browser->executeScript('return Array.from(document.querySelectorAll("table[data-terminal-grid]")).at(-1).contains(document.activeElement);'));
-        $shiftTab();
-        $this->browser->wait()->until(fn () => $pageCount(1) === 3);
-        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches("td[data-grid-active=true]");'));
-        self::assertSame(1, $this->browser->executeScript('return document.activeElement.cellIndex;'));
+        $keyboard = $this->browser->getWebDriver()->getKeyboard();
+        $keyboard->sendKeys(WebDriverKeys::ARROW_DOWN);
+        $this->shiftTab();
+        self::assertSame('contactPhone', $this->browser->executeScript('return document.activeElement.dataset.gridField;'));
+        self::assertTrue($this->browser->executeScript('return document.activeElement.parentElement === Array.from(document.querySelectorAll("table[data-terminal-grid]")).at(-1).tBodies[0].rows[0];'));
+        self::assertSame(3, $this->browser->executeScript('return document.querySelectorAll("table[data-terminal-grid]").length;'));
+
     }
 
     #[DataProvider('locales')]
@@ -505,6 +498,10 @@ final class AdminBrowserTest extends PantherTestCase
         $this->click($nextRow . ' [data-grid-field="contactPhone"]');
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys(WebDriverKeys::TAB);
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$nextRow . ' [data-grid-field="contactPhone"]']));
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        self::assertSame('contactPhone', $this->browser->executeScript('return document.activeElement.dataset.gridField;'));
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
         self::assertTrue($this->browser->executeScript('return document.activeElement === document.querySelector("[data-terminal--terminal-target=input]");'));
         self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
         $entityManager->clear();
@@ -544,12 +541,12 @@ final class AdminBrowserTest extends PantherTestCase
         self::assertSame('member.new@example.test', $this->value($guiRow . ' [name="email"]'));
         $keyboard->sendKeys('Terminal member');
         $keyboard->sendKeys(WebDriverKeys::TAB);
-        // The member is the last row, so focus returns to the terminal input.
-        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement === document.querySelector("[data-terminal--terminal-target=input]");'));
+        // Saving the final editable cell leaves it selected in the table.
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$row . ' [data-grid-field="username"]']));
         self::assertSame('Terminal member', $this->value($guiRow . ' [name="username"]'));
 
         // A duplicate email is rejected by the shared validation and keeps the cell in edit mode.
-        $input->sendKeys(WebDriverKeys::TAB);
+        $keyboard->sendKeys(WebDriverKeys::TAB);
         $this->browser->waitFor($row . ' td[data-grid-field="username"][data-grid-active="true"]');
         $keyboard->sendKeys(WebDriverKeys::ARROW_LEFT);
         $keyboard->sendKeys(WebDriverKeys::ENTER);
@@ -561,11 +558,10 @@ final class AdminBrowserTest extends PantherTestCase
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
         self::assertSame('member.new@example.test', $this->value($guiRow . ' [name="email"]'));
 
-        // Without pages, Shift+Tab keeps focus on the selected cell instead of leaving the table.
-        $keyboard->pressKey(WebDriverKeys::SHIFT);
-        $keyboard->sendKeys(WebDriverKeys::TAB);
-        $keyboard->releaseKey(WebDriverKeys::SHIFT);
-        self::assertSame('email', $this->browser->executeScript('return document.activeElement.dataset.gridActive === "true" ? document.activeElement.dataset.gridField : null;'));
+        // Backwards navigation also crosses rows in the unpaginated Users table.
+        $this->shiftTab();
+        self::assertSame('username', $this->browser->executeScript('return document.activeElement.dataset.gridField;'));
+        self::assertNotSame((string) $this->memberId, $this->browser->executeScript('return document.activeElement.parentElement.dataset.gridId;'));
         self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
@@ -574,6 +570,122 @@ final class AdminBrowserTest extends PantherTestCase
         self::assertSame('member.new@example.test', $member->getEmail());
         self::assertSame('Terminal member', $member->getUsername());
         self::assertFalse($member->isActive());
+    }
+
+    #[DataProvider('locales')]
+    public function testTerminalProjectCellEditing(string $locale): void
+    {
+        $this->login($locale);
+        $terminal = '[data-terminal--terminal-target="input"]';
+        $this->fill($terminal, 'p.l');
+        $input = $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal));
+        $input->sendKeys(WebDriverKeys::ENTER);
+        $row = 'table[data-terminal-grid] tr[data-grid-id="' . $this->activeProjectId . '"]';
+        $guiRow = '[data-project-row="' . $this->activeProjectId . '"]';
+        $guiName = $guiRow . ' [name="name"]';
+        $guiDeadline = $guiRow . ' [name="deadline"]';
+        $nameCell = $row . ' td[data-grid-field="name"]';
+        $deadlineCell = $row . ' td[data-grid-field="deadline"]';
+        $this->browser->waitFor($row);
+        $this->browser->waitFor($guiName);
+        self::assertCount(8, $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector($row . ' td[data-grid-readonly]')));
+        $originalDeadline = $this->value($guiDeadline);
+        self::assertSelectorExists($guiRow . ' [data-testid="project-overdue"]');
+        $keyboard = $this->browser->getWebDriver()->getKeyboard();
+        $input->sendKeys(WebDriverKeys::TAB);
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        self::assertSame('name', $this->browser->executeScript('return document.activeElement.dataset.gridField;'));
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys(' Renamed project ');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        // Tab saves name, skips read-only columns and opens deadline with its ISO value.
+        $this->browser->waitFor($deadlineCell . '[data-grid-editing="true"]');
+        self::assertSame($originalDeadline, $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
+        self::assertSame('Renamed project', $this->value($guiName));
+        $keyboard->sendKeys('2099-03-15');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$deadlineCell]));
+        self::assertSame('2099-03-15', $this->value($guiDeadline));
+        self::assertSame('15/03/2099', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
+        self::assertSelectorNotExists($guiRow . ' [data-testid="project-overdue"]');
+
+        // Repeated Tab at the end stays on deadline instead of returning to the input.
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$deadlineCell]));
+        // Shift+Tab skips read-only columns backwards and stays at the first editable cell.
+        $this->shiftTab();
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$nameCell]));
+        $this->shiftTab();
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$nameCell]));
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('2099-03-16');
+        $this->shiftTab();
+        $this->browser->waitFor($nameCell . '[data-grid-editing="true"]');
+        self::assertSame('2099-03-16', $this->value($guiDeadline));
+        self::assertSame('16/03/2099', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        // An invalid date blocks backwards movement too; Escape restores the saved date.
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('2099-02-30');
+        $this->shiftTab();
+        $this->browser->waitFor('[data-testid="terminal-grid-error"]');
+        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.deadline', [], null, $locale), trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'))->getText()));
+        self::assertSelectorExists($deadlineCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertSame('16/03/2099', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
+        self::assertSame('2099-03-16', $this->value($guiDeadline));
+
+        // Name validation still uses the shared GUI rules.
+        $this->click($nameCell);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('x');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-grid-error]").length === 2;'));
+        $errors = $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'));
+        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.name', [], null, $locale), trim($errors[1]->getText()));
+        self::assertSelectorExists($nameCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+
+        // Terminal saves preserve unfinished GUI fields, including date inputs.
+        $this->fill($guiName, 'Unsaved GUI name');
+        $this->browser->executeScript('document.querySelector(arguments[0]).value = "2099-04-15";', [$guiDeadline]);
+        $input->sendKeys(WebDriverKeys::TAB);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('Terminal project');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor($deadlineCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys('2099-05-15');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$deadlineCell]));
+        self::assertSame('Unsaved GUI name', $this->value($guiName));
+        self::assertSame('2099-04-15', $this->value($guiDeadline));
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertTrue($this->browser->executeScript('return document.activeElement === document.querySelector("[data-terminal--terminal-target=input]");'));
+        self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        $project = $entityManager->find(Project::class, $this->activeProjectId);
+        self::assertSame('Terminal project', $project->getName());
+        self::assertSame('2099-05-15', $project->getDeadline()->format('Y-m-d'));
+        self::assertSame(90, $project->getEstimatedMinutes());
+        self::assertSame($this->customerId, $project->getClient()->getId());
+        self::assertSame('Standard', $project->getRate()->getName());
+        self::assertFalse($project->isArchived());
+        $this->click('[data-testid="nav-projects"]');
+        $this->browser->wait()->until(fn () => $this->value($guiName) === 'Terminal project');
+        self::assertSame('2099-05-15', $this->value($guiDeadline));
+    }
+
+    private function shiftTab(): void
+    {
+        $keyboard = $this->browser->getWebDriver()->getKeyboard();
+        $keyboard->pressKey(WebDriverKeys::SHIFT);
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $keyboard->releaseKey(WebDriverKeys::SHIFT);
     }
 
     private function select(string $selector, string $value): void

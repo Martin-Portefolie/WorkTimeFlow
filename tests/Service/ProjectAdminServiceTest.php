@@ -61,6 +61,103 @@ final class ProjectAdminServiceTest extends TestCase
         self::assertFalse($team->getProjects()->contains($project));
     }
 
+    public function testRenamePreservesAllOtherProjectData(): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::never())->method('persist');
+        $entityManager->expects(self::once())->method('flush');
+        $client = new Client();
+        $rate = (new Rate())->setCurrency('DKK');
+        $team = new Team();
+        $deadline = new \DateTime('2027-03-15');
+        $project = (new Project())->setName('Original')->setDescription('Keep description')
+            ->setClient($client)->setRate($rate)->addTeam($team)->setDeadline($deadline)
+            ->setPriority(\App\Enum\Priority::HIGH)->setEstimatedTime(91)
+            ->setEstimatedBudget('1250.50')->setArchived(true)->setIsPaid(true);
+
+        $this->service($entityManager, $client, $rate, $team)->updateDetails($project, ['name' => ' Renamed project ']);
+
+        self::assertSame('Renamed project', $project->getName());
+        self::assertSame('Keep description', $project->getDescription());
+        self::assertSame($client, $project->getClient());
+        self::assertSame($rate, $project->getRate());
+        self::assertSame([$team], $project->getTeams()->toArray());
+        self::assertSame($deadline, $project->getDeadline());
+        self::assertSame(\App\Enum\Priority::HIGH, $project->getPriority());
+        self::assertSame(91, $project->getEstimatedMinutes());
+        self::assertSame('1250.50', $project->getEstimatedBudget());
+        self::assertTrue($project->isArchived());
+        self::assertTrue($project->isPaid());
+    }
+
+    public function testDeadlineUpdatePreservesNameAndEstimates(): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::once())->method('flush');
+        $entityManager->expects(self::never())->method('persist');
+        $project = (new Project())->setName('Original')->setEstimatedTime(91)->setEstimatedBudget('1250.50');
+        $this->service($entityManager, new Client(), new Rate(), new Team())
+            ->updateDetails($project, ['deadline' => ' 2028-02-29 ']);
+        self::assertSame('2028-02-29', $project->getDeadline()->format('Y-m-d'));
+        self::assertSame('Original', $project->getName());
+        self::assertSame(91, $project->getEstimatedMinutes());
+        self::assertSame('1250.50', $project->getEstimatedBudget());
+    }
+
+    public static function invalidDeadlines(): iterable
+    {
+        yield ['2027-02-29'];
+        yield ['2028-02-30'];
+        yield ['15/03/2027'];
+        yield ['0999-01-01'];
+        yield ["2027-01\0-01"];
+        yield [''];
+        yield [null];
+        yield [['2027-03-15']];
+    }
+
+    #[DataProvider('invalidDeadlines')]
+    public function testInvalidDeadlineDoesNotPartiallyUpdateName(mixed $deadline): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::never())->method('flush');
+        $originalDeadline = new \DateTime('2027-03-15');
+        $project = (new Project())->setName('Original')->setDeadline($originalDeadline);
+        try {
+            $this->service($entityManager, new Client(), new Rate(), new Team())
+                ->updateDetails($project, ['name' => 'Changed', 'deadline' => $deadline]);
+            self::fail('Invalid deadline accepted.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertSame('project.invalid.deadline', $exception->getMessage());
+        }
+        self::assertSame('Original', $project->getName());
+        self::assertSame($originalDeadline, $project->getDeadline());
+    }
+
+    public static function invalidNames(): iterable
+    {
+        yield [''];
+        yield [' x '];
+        yield [str_repeat('x', 256)];
+        yield [null];
+        yield [['Unexpected array']];
+    }
+
+    #[DataProvider('invalidNames')]
+    public function testInvalidRenameDoesNotMutateProject(mixed $name): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::never())->method('flush');
+        $project = (new Project())->setName('Original');
+        try {
+            $this->service($entityManager, new Client(), new Rate(), new Team())->updateDetails($project, ['name' => $name]);
+            self::fail('Invalid name accepted.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertSame('project.invalid.name', $exception->getMessage());
+        }
+        self::assertSame('Original', $project->getName());
+    }
+
     public static function invalidValues(): iterable
     {
         yield ['name', 'x'];

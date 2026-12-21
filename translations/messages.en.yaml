@@ -110,6 +110,8 @@ user:
         email: "Enter a valid email of at most 180 characters."
 
 project:
+    deadline_format: "Enter a date as YYYY-MM-DD, e.g. 2027-03-15."
+    nothing_to_update: "No project fields to save."
     title: "Projects"
     create: "New project"
     help: "Edit directly and press Save. Open the categories for details, budget, teams and time logs. Up to 100 projects, including archived projects."
@@ -180,6 +182,7 @@ project:
     hours_help: "0–500 hours in steps of 5. The saved estimate is preserved until you move the slider."
     calculated: "Calculated budget: %amount%. Press Save to save it."
 grid_navigation:
+    previous_cell: 'Previous cell / save and move back'
     invalid_page: 'Page must be a positive integer. For example: c.l --page=2.'
     shortcut: 'Enter table / save and next cell'
     edit: 'Edit and save cell / cancel or back to terminal'

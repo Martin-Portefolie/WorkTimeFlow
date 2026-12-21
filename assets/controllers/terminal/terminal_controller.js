@@ -62,13 +62,7 @@ export default class extends Controller {
     static values = { runUrl: String, allowlist: Array };
     awaiting = false; // when true, bypass allowlist (wizard step)
     connect() {
-        this.tableNavigation = new TerminalTableNavigation(this.outputTarget, this.inputTarget, async command => {
-            // Never feed a page command into an open wizard step.
-            if (this.awaiting) return false;
-            this.inputTarget.value = command;
-            await this.submit();
-            return true;
-        });
+        this.tableNavigation = new TerminalTableNavigation(this.outputTarget, this.inputTarget);
         // Identify user (prefix selector matches your "$email" span)
         const userText = document.querySelector('span.text-emerald-400')?.textContent || '$guest';
         this.userId = userText.replace(/^\$/, ''); // strip '$'
