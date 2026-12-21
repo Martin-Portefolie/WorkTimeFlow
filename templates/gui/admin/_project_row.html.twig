@@ -11,11 +11,14 @@
     </select></td>
     <td class="p-2">
         <input form="{{ formId }}" id="{{ formId }}_deadline" name="deadline" type="date" required
+               data-grid-display-value="{{ project.deadline ? project.deadline|date('d/m/Y') : '' }}"
                value="{{ project.deadline ? project.deadline|date('Y-m-d') : '' }}" data-testid="project-field-deadline"
                aria-label="{{ 'project.fields.deadline'|trans }}" class="{{ inputClass }}">
-        {% if project.deadline and project.deadline|date('Y-m-d') < 'now'|date('Y-m-d') and not project.archived %}
-            <p data-testid="project-overdue" class="mt-1 border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-amber-700 dark:text-amber-400">{{ 'project.overdue'|trans }}</p>
-        {% endif %}
+        <div data-project-deadline-status>
+            {% if project.deadline and project.deadline|date('Y-m-d') < 'now'|date('Y-m-d') and not project.archived %}
+                <p data-testid="project-overdue" class="mt-1 border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-amber-700 dark:text-amber-400">{{ 'project.overdue'|trans }}</p>
+            {% endif %}
+        </div>
     </td>
     <td class="p-2 text-zinc-500"><span class="block">{{ ('project.priority.' ~ project.priority.value)|trans }}</span><span class="block">{{ (project.archived ? 'project.archived' : 'project.active')|trans }}</span></td>
     <td class="p-2">

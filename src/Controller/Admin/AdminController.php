@@ -53,7 +53,12 @@ final class AdminController extends AbstractController
             return $this->json(['error' => $translator->trans('client.expired')], Response::HTTP_FORBIDDEN);
         }
         try {
-            $service->save($project, $request->request->all());
+            $data = $request->request->all();
+            if ($project->getId() !== null && ($data['_view'] ?? null) === 'row') {
+                $service->updateDetails($project, $data);
+            } else {
+                $service->save($project, $data);
+            }
         } catch (\InvalidArgumentException $exception) {
             return $this->json(['error' => $translator->trans($exception->getMessage())], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
@@ -288,7 +293,7 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/admin/terminal/run', name: 'admin_terminal_run', methods: ['POST'])]
-    public function run(Request $request, TerminalService $terminal, CompanyAdminService $companyService): Response
+    public function run(Request $request, TerminalService $terminal, CompanyAdminService $companyService, ProjectAdminService $projectService): Response
     {
         $input  = (string) $request->request->get('input', '');
         $result = $terminal->execute($input);
@@ -310,7 +315,7 @@ final class AdminController extends AbstractController
                 [
                     'view' => $result['gui']['view'] ?? 'overview',
                     'data' => $result['gui']['data'] ?? [],
-                ]
+                ] + (($result['gui']['view'] ?? null) === 'projects/list' ? $projectService->choices() : [])
             );
         }
 

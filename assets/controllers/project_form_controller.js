@@ -1,16 +1,23 @@
 import { Controller } from '@hotwired/stimulus';
 import { showStatus, clearStatusTimer } from '../lib/form_status.js';
+import { listenForGridSaves } from '../lib/grid_sync.js';
 
 export default class extends Controller {
     static targets = ['status', 'dialog', 'calculation'];
 
     connect() {
+        this.stopGridSync = listenForGridSaves(this.element, 'projects', () => this.element.dataset.projectRow, ({ field, savedRow }) => {
+            if (field !== 'deadline') return;
+            const status = savedRow?.querySelector('[data-project-deadline-status]');
+            if (status) this.element.querySelector('[data-project-deadline-status]')?.replaceWith(status.cloneNode(true));
+        });
         this.statusTargets.forEach(status => showStatus(status, status.textContent.trim()));
         const category = this.element.dataset.openCategory;
         if (category) this.dialogTargets.find(dialog => dialog.dataset.category === category)?.showModal();
     }
 
     disconnect() {
+        this.stopGridSync();
         this.statusTargets.forEach(clearStatusTimer);
     }
 

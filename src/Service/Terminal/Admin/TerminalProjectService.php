@@ -104,9 +104,13 @@ final class TerminalProjectService
             }
         }
 
+        $projectsById = [];
+        foreach ($this->projectRepository->findForTerminalList($searchTerm, $limit, $archivedFlag, $client) as $project) {
+            $projectsById[$project->getId()] = $project;
+        }
         $rows = array_map(
             fn (Project $project) => $this->projectListRow($project),
-            $this->projectRepository->findForTerminalList($searchTerm, $limit, $archivedFlag, $client),
+            array_values($projectsById),
         );
 
         usort($rows, static function (array $firstProject, array $secondProject): int {
@@ -128,17 +132,19 @@ final class TerminalProjectService
                 'columns' => [
                     ['key' => 'id', 'label' => 'ID'],
                     ['key' => 'name', 'label' => 'Project'],
-                    ['key' => 'clientName', 'label' => 'Client'],
-                    ['key' => 'priority', 'label' => 'Priority'],
-                    ['key' => 'deadlineFormatted', 'label' => 'Deadline'],
-                    ['key' => 'estimatedLabel', 'label' => 'Est.'],
+                    ['key' => 'clientName', 'label' => 'Client', 'readonly' => true],
+                    ['key' => 'priority', 'label' => 'Priority', 'readonly' => true],
+                    ['key' => 'deadlineFormatted', 'label' => 'Deadline', 'field' => 'deadline', 'valueKey' => 'deadline', 'editHint' => 'project.deadline_format'],
+                    ['key' => 'estimatedLabel', 'label' => 'Est.', 'readonly' => true],
                     ['key' => 'totalUsedLabel', 'label' => 'Used', 'readonly' => true],
                     ['key' => 'remainingLabel', 'label' => 'Remaining', 'readonly' => true],
                     ['key' => 'teamsCount', 'label' => 'Teams', 'readonly' => true],
-                    ['key' => 'rateName', 'label' => 'Rate'],
+                    ['key' => 'rateName', 'label' => 'Rate', 'readonly' => true],
                 ],
+                'rowUpdate' => ['route' => 'admin_project_panel', 'tokenPrefix' => 'project_', 'error' => 'project.save_failed'],
                 'rows' => $rows,
                 'projects' => $rows,
+                'projectEntities' => array_map(static fn (array $row) => $projectsById[$row['id']], $rows),
                 'search' => $searchTerm,
                 'archivedFlag' => $archivedFlag,
                 'shownCount' => count($rows),
@@ -866,6 +872,7 @@ final class TerminalProjectService
             'clientName' => $summary['clientName'],
             'priority' => $summary['priority'],
             'deadlineFormatted' => $summary['deadlineFormatted'],
+            'deadline' => $project->getDeadline()?->format('Y-m-d'),
             'deadlineExpired' => $summary['deadlineExpired'],
             'estimatedMinutes' => $summary['estimatedMinutes'],
             'estimatedLabel' => $summary['estimatedLabel'] ?: '—',
