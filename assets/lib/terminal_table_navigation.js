@@ -1,12 +1,11 @@
 // Navigation operates on semantic table cells; it never replaces table markup.
 // Tab enters the latest table, then advances between cells; while editing it saves first.
 // Enter edits an editable cell, Enter saves through the row's update URL, Esc cancels.
-// Shift+Tab on a selected cell runs the page command (if paginated) and keeps the column; it never leaves the table.
+// Shift+Tab moves backwards through editable cells, saving first while editing.
 export class TerminalTableNavigation {
-    constructor(output, input, runCommand) {
+    constructor(output, input) {
         this.output = output;
         this.input = input;
-        this.runCommand = runCommand;
         this.activeCell = null;
         this.lastCell = null;
         this.editingCell = null;
@@ -130,12 +129,13 @@ export class TerminalTableNavigation {
             }
             // The server-rendered row carries the normalised value (e.g. lower-cased email).
             const savedRow = new DOMParser().parseFromString(await response.text(), 'text/html');
-            const savedValue = savedRow.querySelector(`[name="${field}"]`)?.value ?? value;
+            const savedInput = savedRow.querySelector(`[name="${field}"]`);
+            const savedValue = savedInput?.value ?? value;
             cell.dataset.gridValue = savedValue;
-            this.finishEdit(cell, savedValue);
+            this.finishEdit(cell, savedInput?.dataset.gridDisplayValue ?? savedValue);
             cell.focus({ preventScroll: true });
             document.dispatchEvent(new CustomEvent('wtf:grid:saved', {
-                detail: { resource: this.table?.dataset.gridResource, id: row.dataset.gridId, field, value: savedValue },
+                detail: { resource: this.table?.dataset.gridResource, id: row.dataset.gridId, field, value: savedValue, savedRow },
             }));
             return true;
         } catch (error) {
@@ -165,16 +165,14 @@ export class TerminalTableNavigation {
                 this.cancelEdit();
             } else if (event.key === 'Tab') {
                 event.preventDefault();
-                if (!event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) this.saveAndAdvance();
+                if (!event.ctrlKey && !event.metaKey && !event.altKey) this.saveAndAdvance(event.shiftKey ? -1 : 1);
             }
             return;
         }
         if (event.key === 'Tab' && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
             && this.activeCell && event.target === this.activeCell) {
-            // Shift+Tab never leaves the table for the browser chrome; without pages it does nothing.
             event.preventDefault();
-            const command = this.table?.dataset.gridPageCommand;
-            if (command) this.changePage(command, this.activeCell.cellIndex);
+            this.advance(this.activeCell, false, -1);
             return;
         }
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -211,35 +209,29 @@ export class TerminalTableNavigation {
         this.activate(rows[rowIndex + move[0]]?.cells[columnIndex + move[1]]);
     }
 
-    async saveAndAdvance() {
+    async saveAndAdvance(direction = 1) {
         const cell = this.editingCell;
         if (!await this.saveEdit()) return;
-        this.advance(cell, true);
+        this.advance(cell, true, direction);
     }
 
-    advance(cell, edit = false) {
+    advance(cell, edit = false, direction = 1) {
         if (this.savingEdit) return;
         const cells = this.rows.flatMap(row => [...row.cells]);
         const cellIndex = cells.indexOf(cell);
         const editableTable = Boolean(this.table?.dataset.gridResource);
         // A cell that left the table (e.g. re-rendered) must not restart at the first cell.
-        const nextCell = cellIndex < 0 ? null : cells.slice(cellIndex + 1).find(candidate => !editableTable || this.isEditable(candidate));
+        const candidates = cellIndex < 0 ? [] : direction < 0 ? cells.slice(0, cellIndex).reverse() : cells.slice(cellIndex + 1);
+        const nextCell = candidates.find(candidate => !editableTable || this.isEditable(candidate));
         if (nextCell) {
             this.activate(nextCell);
             if (edit) this.startEdit(nextCell);
+        } else if (cellIndex >= 0) {
+            // At either boundary, keep the cell selected; Esc leaves the table.
+            this.activate(cell);
         } else {
             this.clear();
             this.input.focus();
-        }
-    }
-
-    async changePage(command, columnIndex) {
-        if (this.changingPage) return;
-        this.changingPage = true;
-        try {
-            if (await this.runCommand(command)) this.activate(this.rows[0]?.cells[columnIndex] || this.rows[0]?.cells[0]);
-        } finally {
-            this.changingPage = false;
         }
     }
 

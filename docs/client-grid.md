@@ -9,16 +9,14 @@ In the terminal, press `Tab` in the command input to move into the latest
 resource table (for example after `c.l`). On a selected cell, `Tab` moves to the
 next cell (in an editable table: the next editable cell, skipping ID and calculated
 columns and continuing on the next row). After the last cell on the page, focus
-returns to the input; `Tab` never changes page. `Esc` on a selected cell returns
+stays on that cell; `Tab` never changes page. `Esc` on a selected cell returns
 to the input. The previously selected cell is remembered while the table is the
 latest one.
 Without a table, `Tab` keeps its normal behaviour. `Shift+Tab` on a selected cell
-in a paginated table runs the next page command (shown under the table), keeps the
-selected column and wraps to page 1 after the last page; it is added to history
-like a typed command and is ignored while a wizard step is waiting. In a table
-without further pages it does nothing, so focus never leaves for the browser's
-address bar. Outside a selected cell,
-`Shift+Tab` keeps normal focus order.
+moves to the previous editable cell, skipping read-only columns and crossing to
+the previous row when needed. It stays at the first editable cell and never
+changes page. Use the displayed page commands (for example `c.l --page=2`) to
+change pages. Outside the table, `Shift+Tab` keeps normal focus order.
 Arrow keys and clicks select native `td` cells inside `table`/`tbody`/`tr`;
 boundaries do not wrap. `grid on/off` also target this terminal table when present.
 
@@ -26,7 +24,7 @@ In the Clients terminal table (`c.l`), every client field except ID is editable:
 press `Enter` on a selected cell to edit (amber), `Enter` to save and `Esc` to
 cancel. `Tab` while editing saves, waits for the server and opens the next
 editable cell for editing; on an error the cell stays in edit mode. An unchanged
-value advances without saving. `Shift+Tab` is ignored while editing. Clicking elsewhere discards the edit before saving. Once a save is pending,
+value advances without saving. `Shift+Tab` saves and opens the previous editable cell; validation errors keep the current editor open. Clicking elsewhere discards the edit before saving. Once a save is pending,
 Escape and clicks on other cells leave that edit intact until the response arrives.
 Saving posts to the same
 `admin_client_panel` endpoint, CSRF token and `ClientAdminService` validation as
@@ -42,6 +40,18 @@ validation, so duplicate or invalid emails and too short usernames are rejected
 with the translated server error. Emails are saved lower-cased. Roles and active
 status stay read-only in the table; change them in the Users GUI or with
 `u.u`/`u.on`/`u.off`. An open Users GUI row is updated like a Clients row.
+
+The `p.l` command opens the current Projects GUI panel with the same filtered
+projects and ordering as the terminal results. In the terminal table, project names
+and deadlines are editable with the same Tab/Enter/Esc workflow. The existing project GUI endpoint checks CSRF and uses
+`ProjectAdminService` validation. Tab advances from name to deadline, skipping the
+read-only columns. Dates are edited as `YYYY-MM-DD` and displayed as `DD/MM/YYYY`
+after saving. Invalid dates keep the editor open; Esc restores the saved display.
+A cell save changes only the submitted field, preserving relations, estimates and
+status. An open Projects GUI row follows the saved
+name or deadline unless that field has an unsaved edit. The GUI overdue warning
+follows a synchronized deadline. All other project columns remain read-only
+for now; edit them through the Projects GUI.
 
 Other resource tables are navigable but not editable yet; a table
 becomes editable when its terminal service passes `rowUpdate` to `_resource_list`.
@@ -66,3 +76,7 @@ or new build system is introduced.
 Use the expand arrows above the terminal output to enter fullscreen. The control
 changes to a close icon in the top-right corner; it restores the compact terminal
 without clearing output. `terminal fullscreen` and `terminal restore` remain available.
+
+Tab on the final editable cell saves and leaves the cell selected. Repeated Tab
+stays there; use Esc to return to the terminal input. This also applies to Clients
+and Users.
