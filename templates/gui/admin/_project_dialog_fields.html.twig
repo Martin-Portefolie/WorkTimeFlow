@@ -28,7 +28,8 @@
         <output for="{{ formId }}_estimatedHours" data-testid="project-estimated-time" class="whitespace-nowrap">{% if project.estimatedMinutes is not null %}{{ project.estimatedMinutes // 60 }}h {{ project.estimatedMinutes % 60 }}m{% else %}—{% endif %}</output>
     </div>
     <p id="{{ formId }}_hours_help" class="text-xs text-zinc-500">{{ 'project.hours_help'|trans }}</p>
-    <input type="hidden" form="{{ formId }}" name="estimatedMinutes" value="{{ project.estimatedMinutes }}" data-testid="project-field-estimatedMinutes">
+    <input type="hidden" form="{{ formId }}" name="estimatedMinutes" value="{{ project.estimatedMinutes }}"
+           data-grid-display-value="{% if project.estimatedMinutes is not null %}{{ project.estimatedMinutes // 60 }}h {{ project.estimatedMinutes % 60 }}m{% endif %}" data-testid="project-field-estimatedMinutes">
     <label class="block" for="{{ formId }}_estimatedBudget">{{ 'project.fields.estimatedBudget'|trans }} ({{ get_company().currency|default('DKK') }})</label>
     <input form="{{ formId }}" id="{{ formId }}_estimatedBudget" name="estimatedBudget" value="{{ project.estimatedBudget is not null ? project.estimatedBudget|number_format(2, '.', '') : '' }}" inputmode="decimal" data-testid="project-field-estimatedBudget" class="{{ inputClass }}">
     <button type="button" data-action="project-form#calculateBudget" data-testid="project-calculate-budget" class="border border-amber-500/40 px-3 py-2 text-amber-600 dark:text-amber-400">{{ 'project.calculate'|trans }}</button>

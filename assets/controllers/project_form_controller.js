@@ -7,6 +7,10 @@ export default class extends Controller {
 
     connect() {
         this.stopGridSync = listenForGridSaves(this.element, 'projects', () => this.element.dataset.projectRow, ({ field, savedRow }) => {
+            if (field === 'estimatedMinutes') {
+                this.syncEstimateDisplay(savedRow);
+                return;
+            }
             if (field !== 'deadline') return;
             const status = savedRow?.querySelector('[data-project-deadline-status]');
             if (status) this.element.querySelector('[data-project-deadline-status]')?.replaceWith(status.cloneNode(true));
@@ -42,9 +46,25 @@ export default class extends Controller {
 
     updateEstimate(event) {
         const hours = Number(event.currentTarget.value);
-        this.element.querySelector('[name="estimatedMinutes"]').value = String(hours * 60);
+        const estimatedMinutes = this.element.querySelector('[name="estimatedMinutes"]');
+        estimatedMinutes.value = String(hours * 60);
+        // Keeps the unsaved slider value when the terminal saves the same project.
+        estimatedMinutes.setAttribute('data-grid-unsaved', '');
         this.element.querySelector('[data-testid="project-estimated-time"]').textContent = `${hours}h 0m`;
         this.updateBudgetFromEstimate();
+    }
+
+    // The hidden minutes input is already synced; the slider and its label follow the saved server row.
+    syncEstimateDisplay(savedRow) {
+        const savedSlider = savedRow?.querySelector('[data-testid="project-field-estimatedHours"]');
+        const slider = this.element.querySelector('[data-testid="project-field-estimatedHours"]');
+        if (savedSlider && slider) {
+            slider.defaultValue = savedSlider.defaultValue;
+            slider.value = savedSlider.value;
+        }
+        const savedLabel = savedRow?.querySelector('[data-testid="project-estimated-time"]');
+        const label = this.element.querySelector('[data-testid="project-estimated-time"]');
+        if (savedLabel && label) label.textContent = savedLabel.textContent;
     }
 
     updateBudgetFromEstimate() {

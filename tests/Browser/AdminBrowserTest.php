@@ -586,9 +586,11 @@ final class AdminBrowserTest extends PantherTestCase
         $guiDeadline = $guiRow . ' [name="deadline"]';
         $nameCell = $row . ' td[data-grid-field="name"]';
         $deadlineCell = $row . ' td[data-grid-field="deadline"]';
+        $estimateCell = $row . ' td[data-grid-field="estimatedMinutes"]';
+        $guiEstimate = $guiRow . ' [name="estimatedMinutes"]';
         $this->browser->waitFor($row);
         $this->browser->waitFor($guiName);
-        self::assertCount(8, $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector($row . ' td[data-grid-readonly]')));
+        self::assertCount(7,$this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector($row . ' td[data-grid-readonly]')));
         $originalDeadline = $this->value($guiDeadline);
         self::assertSelectorExists($guiRow . ' [data-testid="project-overdue"]');
         $keyboard = $this->browser->getWebDriver()->getKeyboard();
@@ -604,16 +606,37 @@ final class AdminBrowserTest extends PantherTestCase
         self::assertSame('Renamed project', $this->value($guiName));
         $keyboard->sendKeys('2099-03-15');
         $keyboard->sendKeys(WebDriverKeys::TAB);
-        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$deadlineCell]));
+        // Tab saves deadline and opens the estimate with its exact stored minutes.
+        $this->browser->waitFor($estimateCell . '[data-grid-editing="true"]');
+        self::assertSame('90', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($estimateCell))->getText());
         self::assertSame('2099-03-15', $this->value($guiDeadline));
         self::assertSame('15/03/2099', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
         self::assertSelectorNotExists($guiRow . ' [data-testid="project-overdue"]');
 
-        // Repeated Tab at the end stays on deadline instead of returning to the input.
+        // Hours notation is rejected by the shared GUI validation; Escape restores the saved minutes.
+        $keyboard->sendKeys('2h');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor('[data-testid="terminal-grid-error"]');
+        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.estimatedMinutes', [], null, $locale), trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'))->getText()));
+        self::assertSelectorExists($estimateCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertSame('1h 30m', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($estimateCell))->getText());
+        self::assertSame('90', $this->value($guiEstimate));
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('125');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$estimateCell]));
+        self::assertSame('2h 5m', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($estimateCell))->getText());
+        self::assertSame('125', $this->value($guiEstimate));
+        self::assertSame('2h 5m', $this->browser->executeScript('return document.querySelector(arguments[0]).textContent.trim();', [$guiRow . ' [data-testid="project-estimated-time"]']));
+
+        // Repeated Tab at the end stays on the estimate instead of returning to the input.
         $keyboard->sendKeys(WebDriverKeys::TAB);
         $keyboard->sendKeys(WebDriverKeys::TAB);
-        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$deadlineCell]));
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$estimateCell]));
         // Shift+Tab skips read-only columns backwards and stays at the first editable cell.
+        $this->shiftTab();
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$deadlineCell]));
         $this->shiftTab();
         self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$nameCell]));
         $this->shiftTab();
@@ -626,13 +649,14 @@ final class AdminBrowserTest extends PantherTestCase
         self::assertSame('2099-03-16', $this->value($guiDeadline));
         self::assertSame('16/03/2099', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
-        $keyboard->sendKeys(WebDriverKeys::TAB);
         // An invalid date blocks backwards movement too; Escape restores the saved date.
+        $this->click($deadlineCell);
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys('2099-02-30');
         $this->shiftTab();
-        $this->browser->waitFor('[data-testid="terminal-grid-error"]');
-        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.deadline', [], null, $locale), trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'))->getText()));
+        $this->browser->wait()->until(fn () => count($this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'))) >= 2);
+        $errors = $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'));
+        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.deadline', [], null, $locale), trim($errors[array_key_last($errors)]->getText()));
         self::assertSelectorExists($deadlineCell . '[data-grid-editing="true"]');
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
         self::assertSame('16/03/2099', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
@@ -643,15 +667,17 @@ final class AdminBrowserTest extends PantherTestCase
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys('x');
         $keyboard->sendKeys(WebDriverKeys::ENTER);
-        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-grid-error]").length === 2;'));
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-grid-error]").length === 3;'));
         $errors = $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'));
-        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.name', [], null, $locale), trim($errors[1]->getText()));
+        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.name', [], null, $locale), trim($errors[2]->getText()));
         self::assertSelectorExists($nameCell . '[data-grid-editing="true"]');
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
 
         // Terminal saves preserve unfinished GUI fields, including date inputs.
         $this->fill($guiName, 'Unsaved GUI name');
         $this->browser->executeScript('document.querySelector(arguments[0]).value = "2099-04-15";', [$guiDeadline]);
+        $this->browser->executeScript('const slider = document.querySelector(arguments[0]); slider.value = "10"; slider.dispatchEvent(new Event("input", { bubbles: true }));', [$guiRow . ' [data-testid="project-field-estimatedHours"]']);
+        self::assertSame('600', $this->value($guiEstimate));
         $input->sendKeys(WebDriverKeys::TAB);
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys('Terminal project');
@@ -659,9 +685,14 @@ final class AdminBrowserTest extends PantherTestCase
         $this->browser->waitFor($deadlineCell . '[data-grid-editing="true"]');
         $keyboard->sendKeys('2099-05-15');
         $keyboard->sendKeys(WebDriverKeys::TAB);
-        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$deadlineCell]));
+        $this->browser->waitFor($estimateCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys('1441');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$estimateCell]));
+        self::assertSame('24h 1m', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($estimateCell))->getText());
         self::assertSame('Unsaved GUI name', $this->value($guiName));
         self::assertSame('2099-04-15', $this->value($guiDeadline));
+        self::assertSame('600', $this->value($guiEstimate));
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
         self::assertTrue($this->browser->executeScript('return document.activeElement === document.querySelector("[data-terminal--terminal-target=input]");'));
         self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
@@ -671,13 +702,14 @@ final class AdminBrowserTest extends PantherTestCase
         $project = $entityManager->find(Project::class, $this->activeProjectId);
         self::assertSame('Terminal project', $project->getName());
         self::assertSame('2099-05-15', $project->getDeadline()->format('Y-m-d'));
-        self::assertSame(90, $project->getEstimatedMinutes());
+        self::assertSame(1441, $project->getEstimatedMinutes());
         self::assertSame($this->customerId, $project->getClient()->getId());
         self::assertSame('Standard', $project->getRate()->getName());
         self::assertFalse($project->isArchived());
         $this->click('[data-testid="nav-projects"]');
         $this->browser->wait()->until(fn () => $this->value($guiName) === 'Terminal project');
         self::assertSame('2099-05-15', $this->value($guiDeadline));
+        self::assertSame('1441', $this->value($guiEstimate));
     }
 
     private function shiftTab(): void

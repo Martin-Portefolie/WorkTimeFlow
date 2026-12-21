@@ -47,11 +47,15 @@ and deadlines are editable with the same Tab/Enter/Esc workflow. The existing pr
 `ProjectAdminService` validation. Tab advances from name to deadline, skipping the
 read-only columns. Dates are edited as `YYYY-MM-DD` and displayed as `DD/MM/YYYY`
 after saving. Invalid dates keep the editor open; Esc restores the saved display.
-A cell save changes only the submitted field, preserving relations, estimates and
+The estimate (`Est.`) follows deadline. It is edited as whole minutes, e.g. `150`,
+and displayed as `2h 30m` after saving; an empty value clears it. Hours notation
+such as `2h` is rejected, so stored minute precision is never rounded.
+A cell save changes only the submitted field, preserving relations, other estimates and
 status. An open Projects GUI row follows the saved
-name or deadline unless that field has an unsaved edit. The GUI overdue warning
-follows a synchronized deadline. All other project columns remain read-only
-for now; edit them through the Projects GUI.
+name, deadline or estimate unless that field has an unsaved edit (for the estimate:
+a moved hours slider). The GUI overdue warning follows a synchronized deadline.
+Used and Remaining in the terminal table are recalculated on the next `p.l`.
+All other project columns remain read-only for now; edit them through the Projects GUI.
 
 Other resource tables are navigable but not editable yet; a table
 becomes editable when its terminal service passes `rowUpdate` to `_resource_list`.

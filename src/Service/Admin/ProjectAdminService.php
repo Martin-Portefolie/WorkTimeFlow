@@ -48,8 +48,7 @@ final class ProjectAdminService
         if ($rateId !== '' && !$rate) $this->invalid('rate');
         $budget = str_replace(',', '.', $this->text($data, 'estimatedBudget'));
         if ($budget !== '' && !preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D', $budget)) $this->invalid('estimatedBudget');
-        $minutes = $this->text($data, 'estimatedMinutes');
-        if ($minutes !== '' && (!ctype_digit($minutes) || (float) $minutes > 2147483647)) $this->invalid('estimatedMinutes');
+        $estimatedMinutes = $this->validateEstimatedMinutes($data);
         $archived = $this->text($data, 'archived');
         $paid = $this->text($data, 'paid');
         if (!in_array($archived, ['0', '1'], true)) $this->invalid('archived');
@@ -68,7 +67,7 @@ final class ProjectAdminService
         $project->setName($name)->setDescription($description === '' ? null : $description)
             ->setClient($client)->setDeadline($deadline)->setPriority($priority)->setRate($rate)
             ->setEstimatedBudget($budget === '' ? null : $budget)
-            ->setEstimatedTime($minutes === '' ? null : (int) $minutes)
+            ->setEstimatedTime($estimatedMinutes)
             ->setArchived($archived === '1')->setIsPaid($paid === '1');
         foreach ($project->getTeams()->toArray() as $team) {
             if (!in_array($team, $teams, true)) $project->removeTeam($team);
@@ -82,15 +81,28 @@ final class ProjectAdminService
     {
         $hasName = array_key_exists('name', $data);
         $hasDeadline = array_key_exists('deadline', $data);
-        if (!$hasName && !$hasDeadline) {
+        $hasEstimatedMinutes = array_key_exists('estimatedMinutes', $data);
+        if (!$hasName && !$hasDeadline && !$hasEstimatedMinutes) {
             throw new \InvalidArgumentException('project.nothing_to_update');
         }
-        // Validate every submitted field before changing either value.
+        // Validate every submitted field before changing any value.
         $name = $hasName ? $this->validateName($data['name']) : null;
         $deadline = $hasDeadline ? $this->validateDeadline($data['deadline']) : null;
+        $estimatedMinutes = $hasEstimatedMinutes ? $this->validateEstimatedMinutes($data) : null;
         if ($hasName) $project->setName($name);
         if ($hasDeadline) $project->setDeadline($deadline);
+        if ($hasEstimatedMinutes) $project->setEstimatedTime($estimatedMinutes);
         $this->entityManager->flush();
+    }
+
+    // Whole minutes keep the stored precision; an empty value clears the estimate.
+    private function validateEstimatedMinutes(array $data): ?int
+    {
+        $minutes = $this->text($data, 'estimatedMinutes');
+        if ($minutes === '') return null;
+        if (!ctype_digit($minutes) || (float) $minutes > 2147483647) $this->invalid('estimatedMinutes');
+
+        return (int) $minutes;
     }
 
     private function validateDeadline(mixed $value): \DateTime

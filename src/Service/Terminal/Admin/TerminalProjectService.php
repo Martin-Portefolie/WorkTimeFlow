@@ -135,7 +135,7 @@ final class TerminalProjectService
                     ['key' => 'clientName', 'label' => 'Client', 'readonly' => true],
                     ['key' => 'priority', 'label' => 'Priority', 'readonly' => true],
                     ['key' => 'deadlineFormatted', 'label' => 'Deadline', 'field' => 'deadline', 'valueKey' => 'deadline', 'editHint' => 'project.deadline_format'],
-                    ['key' => 'estimatedLabel', 'label' => 'Est.', 'readonly' => true],
+                    ['key' => 'estimatedLabel', 'label' => 'Est.', 'field' => 'estimatedMinutes', 'valueKey' => 'estimatedMinutes', 'editHint' => 'project.estimated_minutes_format'],
                     ['key' => 'totalUsedLabel', 'label' => 'Used', 'readonly' => true],
                     ['key' => 'remainingLabel', 'label' => 'Remaining', 'readonly' => true],
                     ['key' => 'teamsCount', 'label' => 'Teams', 'readonly' => true],

@@ -134,6 +134,59 @@ final class ProjectAdminServiceTest extends TestCase
         self::assertSame($originalDeadline, $project->getDeadline());
     }
 
+    public function testEstimateUpdateKeepsExactMinutesAndOtherData(): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::once())->method('flush');
+        $entityManager->expects(self::never())->method('persist');
+        $deadline = new \DateTime('2027-03-15');
+        $project = (new Project())->setName('Original')->setDeadline($deadline)
+            ->setEstimatedTime(90)->setEstimatedBudget('1250.50');
+        $this->service($entityManager, new Client(), new Rate(), new Team())
+            ->updateDetails($project, ['estimatedMinutes' => ' 1441 ']);
+        self::assertSame(1441, $project->getEstimatedMinutes());
+        self::assertSame('Original', $project->getName());
+        self::assertSame($deadline, $project->getDeadline());
+        self::assertSame('1250.50', $project->getEstimatedBudget());
+    }
+
+    public function testEmptyEstimateClearsOnlyTheEstimate(): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::once())->method('flush');
+        $project = (new Project())->setName('Original')->setEstimatedTime(90)->setEstimatedBudget('1250.50');
+        $this->service($entityManager, new Client(), new Rate(), new Team())
+            ->updateDetails($project, ['estimatedMinutes' => '']);
+        self::assertNull($project->getEstimatedMinutes());
+        self::assertSame('1250.50', $project->getEstimatedBudget());
+    }
+
+    public static function invalidEstimatedMinutes(): iterable
+    {
+        yield ['1.5'];
+        yield ['2h'];
+        yield ['-5'];
+        yield ['2147483648'];
+        yield [['90']];
+    }
+
+    #[DataProvider('invalidEstimatedMinutes')]
+    public function testInvalidEstimateDoesNotPartiallyUpdateName(mixed $minutes): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::never())->method('flush');
+        $project = (new Project())->setName('Original')->setEstimatedTime(90);
+        try {
+            $this->service($entityManager, new Client(), new Rate(), new Team())
+                ->updateDetails($project, ['name' => 'Changed', 'estimatedMinutes' => $minutes]);
+            self::fail('Invalid estimate accepted.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertSame('project.invalid.estimatedMinutes', $exception->getMessage());
+        }
+        self::assertSame('Original', $project->getName());
+        self::assertSame(90, $project->getEstimatedMinutes());
+    }
+
     public static function invalidNames(): iterable
     {
         yield [''];
