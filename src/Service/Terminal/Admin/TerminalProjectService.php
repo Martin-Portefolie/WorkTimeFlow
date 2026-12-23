@@ -133,9 +133,26 @@ final class TerminalProjectService
                     ['key' => 'id', 'label' => 'ID'],
                     ['key' => 'name', 'label' => 'Project'],
                     ['key' => 'clientName', 'label' => 'Client', 'readonly' => true],
-                    ['key' => 'priority', 'label' => 'Priority', 'readonly' => true],
+                    [
+                        'key' => 'priority',
+                        'label' => 'Priority',
+                        'field' => 'priority',
+                        'valueKey' => 'priorityValue',
+                        'editHint' => 'project.priority_format',
+                        // Enum field: the cell accepts the typed value and offers the same values in a dropdown.
+                        'optionsLabel' => 'project.fields.priority',
+                        'options' => array_map(
+                            static fn (Priority $priority) => [
+                                'value' => $priority->value,
+                                'label' => 'project.priority.' . $priority->value,
+                            ],
+                            Priority::cases(),
+                        ),
+                    ],
                     ['key' => 'deadlineFormatted', 'label' => 'Deadline', 'field' => 'deadline', 'valueKey' => 'deadline', 'editHint' => 'project.deadline_format'],
-                    ['key' => 'estimatedLabel', 'label' => 'Est.', 'readonly' => true],
+                    // Time and budget are linked through the project rate; saving one refreshes the other cell.
+                    ['key' => 'estimatedLabel', 'label' => 'Est.', 'field' => 'estimatedMinutes', 'valueKey' => 'estimatedMinutes', 'editHint' => 'project.estimated_minutes_format', 'linkedFields' => ['estimatedBudget']],
+                    ['key' => 'estimatedBudget', 'label' => 'Budget', 'field' => 'estimatedBudget', 'editHint' => 'project.estimated_budget_format', 'linkedFields' => ['estimatedMinutes']],
                     ['key' => 'totalUsedLabel', 'label' => 'Used', 'readonly' => true],
                     ['key' => 'remainingLabel', 'label' => 'Remaining', 'readonly' => true],
                     ['key' => 'teamsCount', 'label' => 'Teams', 'readonly' => true],
@@ -871,11 +888,14 @@ final class TerminalProjectService
             'name' => $project->getName(),
             'clientName' => $summary['clientName'],
             'priority' => $summary['priority'],
+            // The cell shows the enum name, but is edited with the value the GUI endpoint accepts.
+            'priorityValue' => $project->getPriority()->value,
             'deadlineFormatted' => $summary['deadlineFormatted'],
             'deadline' => $project->getDeadline()?->format('Y-m-d'),
             'deadlineExpired' => $summary['deadlineExpired'],
             'estimatedMinutes' => $summary['estimatedMinutes'],
             'estimatedLabel' => $summary['estimatedLabel'] ?: '—',
+            'estimatedBudget' => $this->formatEstimatedBudget($project->getEstimatedBudget()),
             'totalMinutesUsed' => $summary['totalMinutesUsed'],
             'totalUsedLabel' => $summary['totalUsedLabel'],
             'remainingMinutes' => $summary['remainingMinutes'],
@@ -888,6 +908,18 @@ final class TerminalProjectService
             'lastUpdated' => $summary['lastUpdated'],
             'lastUpdatedTimestamp' => $summary['lastUpdated'] instanceof \DateTimeInterface ? $summary['lastUpdated']->getTimestamp() : 0,
         ];
+    }
+
+    // Keep decimal precision when showing a budget immediately after a terminal save.
+    private function formatEstimatedBudget(?string $estimatedBudget): ?string
+    {
+        if ($estimatedBudget === null) {
+            return null;
+        }
+
+        [$wholeAmount, $fractionalAmount] = array_pad(explode('.', $estimatedBudget, 2), 2, '');
+
+        return $wholeAmount . '.' . str_pad($fractionalAmount, 2, '0');
     }
 
     // -----------------------------------------------------

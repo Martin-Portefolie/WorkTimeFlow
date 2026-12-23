@@ -5,6 +5,7 @@ namespace App\Service\Terminal\Admin;
 use App\Entity\Company;
 use App\Entity\Rate;
 use App\Service\Admin\CompanyAdminService;
+use App\Service\Admin\RateChangeNeedsConfirmation;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use App\Repository\CompanyRepository;
 use App\Repository\RateRepository;
@@ -197,10 +198,10 @@ final class CompanyTerminalService
     }
 
     /**
-     * rates:update <id> [--name= --value=]
+     * rates:update <id> [--name= --value= --currency=] [--confirm]
      *
      * Example:
-     *   rates:update 5 --name=VIP --value=999.95
+     *   rates:update 5 --name=VIP --value=999.95 --confirm
      */
     public function ratesUpdateCommand(array $tokens): array
     {
@@ -224,6 +225,9 @@ final class CompanyTerminalService
         if ($rate->getCompany() !== $this->companyAdminService->getCompany()) {
             return $this->rateError('company.rates.not_found');
         }
+        // --confirm is the terminal's explicit answer to the project budget warning below.
+        $projectBudgetsConfirmed = ($flags['confirm'] ?? null) === true;
+        unset($flags['confirm']);
         if (!$flags || array_diff(array_keys($flags), ['name', 'value', 'currency'])) {
             return $this->rateError('company.rates.update_usage');
         }
@@ -236,7 +240,10 @@ final class CompanyTerminalService
                 $flags['name'] ?? $rate->getName(),
                 $flags['value'] ?? $rate->getValue(),
                 $flags['currency'] ?? $rate->getCurrency(),
+                $projectBudgetsConfirmed,
             );
+        } catch (RateChangeNeedsConfirmation $exception) {
+            return ['output' => $this->translator->trans('company.rates.confirm_project_budgets_terminal', ['%count%' => $exception->affectedProjectCount]), 'success' => false];
         } catch (\InvalidArgumentException $exception) {
             return $this->rateError($exception->getMessage());
         }

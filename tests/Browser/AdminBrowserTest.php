@@ -11,6 +11,7 @@ use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Facebook\WebDriver\WebDriverBy;
+use Facebook\WebDriver\WebDriverExpectedCondition;
 use Facebook\WebDriver\WebDriverKeys;
 use Facebook\WebDriver\WebDriverSelect;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -189,7 +190,10 @@ final class AdminBrowserTest extends PantherTestCase
         self::assertSame('300', $this->value($row . ' [data-testid="project-field-estimatedMinutes"]'));
         self::assertSelectorTextContains($row . ' [data-testid="project-estimated-time"]', '5h');
         self::assertSame('6253.75', $this->value($row . ' [data-testid="project-field-estimatedBudget"]'));
-        $this->fill($row . ' [data-testid="project-field-estimatedBudget"]', '1200,50');
+        // A typed budget sets the time at once: 7504.50 / 1250.75 per hour = 6 hours.
+        $this->fill($row . ' [data-testid="project-field-estimatedBudget"]', '7504,50');
+        self::assertSame('360', $this->value($row . ' [data-testid="project-field-estimatedMinutes"]'));
+        self::assertSelectorTextContains($row . ' [data-testid="project-estimated-time"]', '6h 0m');
         $this->closeProjectDialog($row);
         $this->projectDialog($row, 'teams');
         $this->click($row . ' [data-testid="project-field-team"][value="' . $this->teamId . '"]');
@@ -202,7 +206,8 @@ final class AdminBrowserTest extends PantherTestCase
 
         $this->projectDialog($row, 'budget');
         self::assertSelectorTextContains($row . ' [data-testid="project-time-used"]', '1h 0m');
-        self::assertSelectorTextContains($row . ' [data-testid="project-time-remaining"]', '4h 0m');
+        self::assertSelectorTextContains($row . ' [data-testid="project-time-remaining"]', '5h 0m');
+        self::assertSame('7504.50', $this->value($row . ' [data-testid="project-field-estimatedBudget"]'));
         // Tampering with the hidden minutes must still be rejected by the server.
         $this->browser->executeScript('document.querySelector("[data-project-row=\"' . $this->activeProjectId . '\"] input[name=estimatedMinutes]").value = "-1";');
         $this->click($row . ' dialog[open] [data-testid="project-dialog-save"]');
@@ -244,8 +249,8 @@ final class AdminBrowserTest extends PantherTestCase
         $this->click($dialog . ' [data-project-id="' . $this->activeProjectId . '"]');
         $this->browser->waitForVisibility('[data-testid="projects-panel"]');
         $this->projectDialog($row, 'budget');
-        self::assertSame('1200.50', $this->value($row . ' [data-testid="project-field-estimatedBudget"]'));
-        self::assertSame('300', $this->value($row . ' [data-testid="project-field-estimatedMinutes"]'));
+        self::assertSame('7504.50', $this->value($row . ' [data-testid="project-field-estimatedBudget"]'));
+        self::assertSame('360', $this->value($row . ' [data-testid="project-field-estimatedMinutes"]'));
         $this->select($row . ' [data-testid="project-field-rate"]', '');
         $this->closeProjectDialog($row);
         $this->projectDialog($row, 'teams');
@@ -267,28 +272,40 @@ final class AdminBrowserTest extends PantherTestCase
     }
 
     #[DataProvider('locales')]
-    public function testBudgetButtonWithThirtyPerHour(string $locale): void
+    public function testBudgetAndTimeFollowEachOtherAtThirtyPerHour(string $locale): void
     {
         $this->login($locale);
         $this->click('[data-testid="nav-projects"]');
         $this->browser->waitForVisibility('[data-testid="projects-panel"]');
         $row = '[data-project-row="' . $this->activeProjectId . '"]';
+        $budget = $row . ' [data-testid="project-field-estimatedBudget"]';
+        $minutes = $row . ' [data-testid="project-field-estimatedMinutes"]';
+        $translator = self::getContainer()->get('translator');
         $this->projectDialog($row, 'budget');
+        // A new rate recalculates the budget from the existing 90 minutes, even between slider steps.
         $this->select($row . ' [data-testid="project-field-rate"]', '2');
-        // Existing 90-minute estimate must be used even though it is between slider steps.
-        $this->fill($row . ' [data-testid="project-field-estimatedBudget"]', '0');
-        $this->click($row . ' [data-testid="project-calculate-budget"]');
-        self::assertSame('45.00', $this->value($row . ' [data-testid="project-field-estimatedBudget"]'));
+        self::assertSame('45.00', $this->value($budget));
         $slider = $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($row . ' [data-testid="project-field-estimatedHours"]'));
         $slider->sendKeys([WebDriverKeys::HOME, WebDriverKeys::ARROW_RIGHT]);
-        self::assertSame('150.00', $this->value($row . ' [data-testid="project-field-estimatedBudget"]'));
-        $this->fill($row . ' [data-testid="project-field-estimatedBudget"]', '0');
+        self::assertSame('150.00', $this->value($budget));
+        // 30.26 / 30 per hour = 60.52 minutes, rounded to 61; the budget then follows the 61 minutes.
+        $this->fill($budget, '30,26');
+        self::assertSame('61', $this->value($minutes));
+        self::assertSelectorTextContains($row . ' [data-testid="project-estimated-time"]', '1h 1m');
         $this->click($row . ' [data-testid="project-calculate-budget"]');
-        self::assertSame('150.00', $this->value($row . ' [data-testid="project-field-estimatedBudget"]'));
-        self::assertSelectorTextContains($row . ' [data-testid="project-calculation-status"]', '150.00');
+        self::assertSame('30.50', $this->value($budget));
+        self::assertSelectorTextContains($row . ' [data-testid="project-calculation-status"]', '30.50');
+        // Without a rate there is no budget, and a typed budget cannot set the time.
         $this->select($row . ' [data-testid="project-field-rate"]', '');
+        self::assertSame('', $this->value($budget));
         $this->click($row . ' [data-testid="project-calculate-budget"]');
         self::assertSelectorTextContains($row . ' [data-testid="project-calculation-status"]', $locale === 'da' ? 'Vælg en rate' : 'Choose a rate');
+        $this->fill($budget, '100');
+        self::assertSame('61', $this->value($minutes));
+        self::assertSelectorTextContains($row . ' [data-testid="project-calculation-status"]', $translator->trans('project.invalid.budget_without_rate', [], null, $locale));
+        $this->click($row . ' dialog[open] [data-testid="project-dialog-save"]');
+        $this->browser->waitForVisibility($row . ' dialog[open] [data-testid="save-status"][data-state="error"]');
+        self::assertSelectorTextContains($row . ' dialog[open] [data-testid="save-status"]', $translator->trans('project.invalid.budget_without_rate', [], null, $locale));
         $this->closeProjectDialog($row);
     }
 
@@ -585,10 +602,18 @@ final class AdminBrowserTest extends PantherTestCase
         $guiName = $guiRow . ' [name="name"]';
         $guiDeadline = $guiRow . ' [name="deadline"]';
         $nameCell = $row . ' td[data-grid-field="name"]';
+        $priorityCell = $row . ' td[data-grid-field="priority"]';
         $deadlineCell = $row . ' td[data-grid-field="deadline"]';
+        $estimateCell = $row . ' td[data-grid-field="estimatedMinutes"]';
+        $budgetCell = $row . ' td[data-grid-field="estimatedBudget"]';
+        $guiBudget = $guiRow . ' [name="estimatedBudget"]';
+        $guiPriority = $guiRow . ' [name="priority"]';
+        $guiPriorityLabel = $guiRow . ' [data-project-priority-label]';
+        $guiEstimate = $guiRow . ' [name="estimatedMinutes"]';
+        $translator = self::getContainer()->get('translator');
         $this->browser->waitFor($row);
         $this->browser->waitFor($guiName);
-        self::assertCount(8, $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector($row . ' td[data-grid-readonly]')));
+        self::assertCount(6,$this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector($row . ' td[data-grid-readonly]')));
         $originalDeadline = $this->value($guiDeadline);
         self::assertSelectorExists($guiRow . ' [data-testid="project-overdue"]');
         $keyboard = $this->browser->getWebDriver()->getKeyboard();
@@ -598,41 +623,92 @@ final class AdminBrowserTest extends PantherTestCase
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys(' Renamed project ');
         $keyboard->sendKeys(WebDriverKeys::TAB);
-        // Tab saves name, skips read-only columns and opens deadline with its ISO value.
+        // Tab saves name, skips the read-only client and opens priority with its stored enum value.
+        $this->browser->waitFor($priorityCell . '[data-grid-editing="true"]');
+        self::assertSame('medium', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame($translator->trans('project.priority_format', [], null, $locale), $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getAttribute('title'));
+        self::assertSame('Renamed project', $this->value($guiName));
+        $keyboard->sendKeys('high');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        // Tab saves priority; the GUI select and its translated row label follow.
         $this->browser->waitFor($deadlineCell . '[data-grid-editing="true"]');
+        self::assertSame('HIGH', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame('high', $this->value($guiPriority));
+        self::assertSame($translator->trans('project.priority.high', [], null, $locale), $this->browser->executeScript('return document.querySelector(arguments[0]).textContent.trim();', [$guiPriorityLabel]));
+        // Deadline opens with its ISO value.
         self::assertSame($originalDeadline, $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
         self::assertSame('Renamed project', $this->value($guiName));
         $keyboard->sendKeys('2099-03-15');
         $keyboard->sendKeys(WebDriverKeys::TAB);
-        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$deadlineCell]));
+        // Tab saves deadline and opens the estimate with its exact stored minutes.
+        $this->browser->waitFor($estimateCell . '[data-grid-editing="true"]');
+        self::assertSame('90', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($estimateCell))->getText());
         self::assertSame('2099-03-15', $this->value($guiDeadline));
         self::assertSame('15/03/2099', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
         self::assertSelectorNotExists($guiRow . ' [data-testid="project-overdue"]');
 
-        // Repeated Tab at the end stays on deadline instead of returning to the input.
+        // Hours notation is rejected by the shared GUI validation; Escape restores the saved minutes.
+        $keyboard->sendKeys('2h');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor('[data-testid="terminal-grid-error"]');
+        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.estimatedMinutes', [], null, $locale), trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'))->getText()));
+        self::assertSelectorExists($estimateCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertSame('1h 30m', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($estimateCell))->getText());
+        self::assertSame('90', $this->value($guiEstimate));
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('125');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        // Tab saves the estimate and opens the budget, recalculated from it: 125 × 1250.75 / 60.
+        $this->browser->waitFor($budgetCell . '[data-grid-editing="true"]');
+        self::assertSame('2h 5m', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($estimateCell))->getText());
+        self::assertSame('125', $this->value($guiEstimate));
+        self::assertSame('2h 5m', $this->browser->executeScript('return document.querySelector(arguments[0]).textContent.trim();', [$guiRow . ' [data-testid="project-estimated-time"]']));
+        self::assertSame('2605.73', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($budgetCell))->getText());
+        self::assertSame('2605.73', $this->value($guiBudget));
+        self::assertSame($translator->trans('project.estimated_budget_format', [], null, $locale), $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($budgetCell))->getAttribute('title'));
+        // A decimal comma is accepted like in the GUI; the budget sets the time (2 hours) and the estimate cell follows.
+        $keyboard->sendKeys('2501,5');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$budgetCell]));
+        self::assertSame('2501.50', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($budgetCell))->getText());
+        self::assertSame('2h 0m', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($estimateCell))->getText());
+        self::assertSame('2501.50', $this->value($guiBudget));
+        self::assertSame('120', $this->value($guiEstimate));
+        self::assertSame('2h 0m', $this->browser->executeScript('return document.querySelector(arguments[0]).textContent.trim();', [$guiRow . ' [data-testid="project-estimated-time"]']));
+
+        // Repeated Tab at the end stays on the budget instead of returning to the input.
         $keyboard->sendKeys(WebDriverKeys::TAB);
         $keyboard->sendKeys(WebDriverKeys::TAB);
-        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$deadlineCell]));
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$budgetCell]));
         // Shift+Tab skips read-only columns backwards and stays at the first editable cell.
         $this->shiftTab();
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$estimateCell]));
+        $this->shiftTab();
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$deadlineCell]));
+        $this->shiftTab();
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$priorityCell]));
+        $this->shiftTab();
         self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$nameCell]));
         $this->shiftTab();
         self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$nameCell]));
+        $keyboard->sendKeys(WebDriverKeys::TAB);
         $keyboard->sendKeys(WebDriverKeys::TAB);
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys('2099-03-16');
         $this->shiftTab();
-        $this->browser->waitFor($nameCell . '[data-grid-editing="true"]');
+        $this->browser->waitFor($priorityCell . '[data-grid-editing="true"]');
         self::assertSame('2099-03-16', $this->value($guiDeadline));
         self::assertSame('16/03/2099', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
-        $keyboard->sendKeys(WebDriverKeys::TAB);
         // An invalid date blocks backwards movement too; Escape restores the saved date.
+        $this->click($deadlineCell);
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys('2099-02-30');
         $this->shiftTab();
-        $this->browser->waitFor('[data-testid="terminal-grid-error"]');
-        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.deadline', [], null, $locale), trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'))->getText()));
+        $this->browser->wait()->until(fn () => count($this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'))) >= 2);
+        $errors = $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'));
+        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.deadline', [], null, $locale), trim($errors[array_key_last($errors)]->getText()));
         self::assertSelectorExists($deadlineCell . '[data-grid-editing="true"]');
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
         self::assertSame('16/03/2099', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($deadlineCell))->getText());
@@ -643,25 +719,80 @@ final class AdminBrowserTest extends PantherTestCase
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys('x');
         $keyboard->sendKeys(WebDriverKeys::ENTER);
-        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-grid-error]").length === 2;'));
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-grid-error]").length === 3;'));
         $errors = $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'));
-        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.name', [], null, $locale), trim($errors[1]->getText()));
+        self::assertSame(self::getContainer()->get('translator')->trans('project.invalid.name', [], null, $locale), trim($errors[2]->getText()));
         self::assertSelectorExists($nameCell . '[data-grid-editing="true"]');
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
 
-        // Terminal saves preserve unfinished GUI fields, including date inputs.
+        // Priority accepts only the stored enum values; Escape restores the saved display.
+        $this->click($priorityCell);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('urgent');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-grid-error]").length === 4;'));
+        $errors = $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'));
+        self::assertSame($translator->trans('project.invalid.priority', [], null, $locale), trim($errors[3]->getText()));
+        self::assertSelectorExists($priorityCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertSame('HIGH', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame('high', $this->value($guiPriority));
+
+        // The budget uses the GUI decimal rule; Escape restores the saved amount.
+        $this->click($budgetCell);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $keyboard->sendKeys('1.001');
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.querySelectorAll("[data-testid=terminal-grid-error]").length === 5;'));
+        $errors = $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'));
+        self::assertSame($translator->trans('project.invalid.estimatedBudget', [], null, $locale), trim($errors[4]->getText()));
+        self::assertSelectorExists($budgetCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertSame('2501.50', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($budgetCell))->getText());
+        self::assertSame('2501.50', $this->value($guiBudget));
+        // Selecting priority again keeps the following Tab and Shift+Tab steps unchanged.
+        $this->click($priorityCell);
+
+        // Terminal saves preserve unfinished GUI fields, including date inputs and selects.
         $this->fill($guiName, 'Unsaved GUI name');
+        $this->browser->executeScript('document.querySelector(arguments[0]).value = "low";', [$guiPriority]);
         $this->browser->executeScript('document.querySelector(arguments[0]).value = "2099-04-15";', [$guiDeadline]);
+        $this->browser->executeScript('const slider = document.querySelector(arguments[0]); slider.value = "10"; slider.dispatchEvent(new Event("input", { bubbles: true }));', [$guiRow . ' [data-testid="project-field-estimatedHours"]']);
+        self::assertSame('600', $this->value($guiEstimate));
+        $this->browser->executeScript('document.querySelector(arguments[0]).value = "999,99";', [$guiBudget]);
+        // Tab returns to the last selected cell (priority). Move back to the project name.
         $input->sendKeys(WebDriverKeys::TAB);
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$priorityCell]));
+        $this->shiftTab();
+        self::assertTrue($this->browser->executeScript('return document.activeElement.matches(arguments[0]);', [$nameCell]));
         $keyboard->sendKeys(WebDriverKeys::ENTER);
         $keyboard->sendKeys('Terminal project');
         $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor($priorityCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys('critical');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
         $this->browser->waitFor($deadlineCell . '[data-grid-editing="true"]');
+        self::assertSame('CRITICAL', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
         $keyboard->sendKeys('2099-05-15');
         $keyboard->sendKeys(WebDriverKeys::TAB);
-        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$deadlineCell]));
+        $this->browser->waitFor($estimateCell . '[data-grid-editing="true"]');
+        $keyboard->sendKeys('1441');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor($budgetCell . '[data-grid-editing="true"]');
+        // 1441 × 1250.75 / 60 = 30038.845… is rounded to whole cents.
+        self::assertSame('30038.85', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($budgetCell))->getText());
+        // 1250770.85 / 1250.75 per hour = 60001.0002 minutes, rounded to 60001.
+        $keyboard->sendKeys('1250770,85');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$budgetCell]));
+        self::assertSame('1250770.85', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($budgetCell))->getText());
+        self::assertSame('999,99', $this->value($guiBudget));
+        self::assertSame('1000h 1m', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($estimateCell))->getText());
         self::assertSame('Unsaved GUI name', $this->value($guiName));
+        self::assertSame('low', $this->value($guiPriority));
+        self::assertSame($translator->trans('project.priority.high', [], null, $locale), $this->browser->executeScript('return document.querySelector(arguments[0]).textContent.trim();', [$guiPriorityLabel]));
         self::assertSame('2099-04-15', $this->value($guiDeadline));
+        self::assertSame('600', $this->value($guiEstimate));
         $keyboard->sendKeys(WebDriverKeys::ESCAPE);
         self::assertTrue($this->browser->executeScript('return document.activeElement === document.querySelector("[data-terminal--terminal-target=input]");'));
         self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
@@ -671,13 +802,105 @@ final class AdminBrowserTest extends PantherTestCase
         $project = $entityManager->find(Project::class, $this->activeProjectId);
         self::assertSame('Terminal project', $project->getName());
         self::assertSame('2099-05-15', $project->getDeadline()->format('Y-m-d'));
-        self::assertSame(90, $project->getEstimatedMinutes());
+        self::assertSame(\App\Enum\Priority::CRITICAL, $project->getPriority());
+        self::assertSame(60001, $project->getEstimatedMinutes());
+        self::assertSame('1250770.85', $project->getEstimatedBudget());
         self::assertSame($this->customerId, $project->getClient()->getId());
         self::assertSame('Standard', $project->getRate()->getName());
         self::assertFalse($project->isArchived());
         $this->click('[data-testid="nav-projects"]');
         $this->browser->wait()->until(fn () => $this->value($guiName) === 'Terminal project');
         self::assertSame('2099-05-15', $this->value($guiDeadline));
+        self::assertSame('60001', $this->value($guiEstimate));
+        self::assertSame('1250770.85', $this->value($guiBudget));
+    }
+
+    #[DataProvider('locales')]
+    public function testTerminalProjectPriorityDropdown(string $locale): void
+    {
+        $this->login($locale);
+        $terminal = '[data-terminal--terminal-target="input"]';
+        $this->fill($terminal, 'p.l');
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::ENTER);
+        $row = 'table[data-terminal-grid] tr[data-grid-id="' . $this->activeProjectId . '"]';
+        $priorityCell = $row . ' td[data-grid-field="priority"]';
+        $deadlineCell = $row . ' td[data-grid-field="deadline"]';
+        $listbox = '[data-testid="terminal-grid-options"]';
+        $guiPriority = '[data-project-row="' . $this->activeProjectId . '"] [name="priority"]';
+        $translator = self::getContainer()->get('translator');
+        $keyboard = $this->browser->getWebDriver()->getKeyboard();
+        $visibleOptions = fn (): array => $this->browser->executeScript('return [...document.querySelectorAll(arguments[0] + " [role=option]:not([hidden])")].map(option => option.dataset.gridOptionValue);', [$listbox]);
+        $highlightedValue = fn (): ?string => $this->browser->executeScript('const id = document.querySelector(arguments[0]).getAttribute("aria-activedescendant"); return id ? document.getElementById(id).dataset.gridOptionValue : null;', [$priorityCell]);
+        $this->browser->waitFor($row);
+        $this->browser->waitFor($guiPriority);
+
+        // Only Priority has a dropdown; Client stays read-only without options.
+        self::assertCount(1, $this->browser->getWebDriver()->findElements(WebDriverBy::cssSelector($listbox)));
+        self::assertSame(['priority'], $this->browser->executeScript('return [...document.querySelectorAll(arguments[0])].map(cell => cell.dataset.gridField);', [$row . ' td[data-grid-options]']));
+        self::assertSame($translator->trans('project.fields.priority', [], null, $locale), $this->browser->executeScript('return document.querySelector(arguments[0]).getAttribute("aria-label");', [$listbox]));
+        self::assertSelectorNotExists($listbox . ':not([hidden])');
+
+        // Enter opens the combobox with all enum values and the stored value highlighted.
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($terminal))->sendKeys(WebDriverKeys::TAB);
+        $this->click($priorityCell);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        self::assertSelectorExists($priorityCell . '[data-grid-editing="true"]');
+        $this->browser->waitForVisibility($listbox);
+        self::assertSame(['low', 'medium', 'high', 'critical'], $visibleOptions());
+        self::assertSame('medium', $highlightedValue());
+        self::assertSame('combobox', $this->browser->executeScript('return document.querySelector(arguments[0]).getAttribute("role");', [$priorityCell]));
+        self::assertSame('true', $this->browser->executeScript('return document.querySelector(arguments[0]).getAttribute("aria-expanded");', [$priorityCell]));
+        // The translated label accompanies the value (English labels equal the value and are not repeated).
+        self::assertStringContainsStringIgnoringCase($translator->trans('project.priority.high', [], null, $locale), $this->browser->executeScript('return document.querySelector(arguments[0] + " [data-grid-option-value=high]").textContent;', [$listbox]));
+
+        // Keyboard: Arrow Down highlights the next value and Enter saves it.
+        $keyboard->sendKeys(WebDriverKeys::ARROW_DOWN);
+        self::assertSame('high', $highlightedValue());
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$priorityCell]));
+        self::assertSame('HIGH', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame('high', $this->value($guiPriority));
+        self::assertSelectorNotExists($listbox . ':not([hidden])');
+        self::assertFalse($this->browser->executeScript('return document.querySelector(arguments[0]).hasAttribute("role");', [$priorityCell]));
+
+        // Direct typing: the list filters while typing, and Tab saves the typed value.
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitForVisibility($listbox);
+        $keyboard->sendKeys('crit');
+        self::assertSame(['critical'], $visibleOptions());
+        self::assertNull($highlightedValue());
+        $keyboard->sendKeys('ical');
+        $keyboard->sendKeys(WebDriverKeys::TAB);
+        $this->browser->waitFor($deadlineCell . '[data-grid-editing="true"]');
+        self::assertSame('CRITICAL', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame('critical', $this->value($guiPriority));
+        self::assertSelectorNotExists($listbox . ':not([hidden])');
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+
+        // Text without a matching option closes the list and is still rejected by the server.
+        $this->click($priorityCell);
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitForVisibility($listbox);
+        $keyboard->sendKeys('urgent');
+        self::assertSelectorNotExists($listbox . ':not([hidden])');
+        self::assertSame('false', $this->browser->executeScript('return document.querySelector(arguments[0]).getAttribute("aria-expanded");', [$priorityCell]));
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->browser->waitFor('[data-testid="terminal-grid-error"]');
+        self::assertSame($translator->trans('project.invalid.priority', [], null, $locale), trim($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector('[data-testid="terminal-grid-error"]'))->getText()));
+        $keyboard->sendKeys(WebDriverKeys::ESCAPE);
+        self::assertSame('CRITICAL', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+
+        // Mouse: clicking an option saves it and keeps the cell selected.
+        $keyboard->sendKeys(WebDriverKeys::ENTER);
+        $this->click($listbox . ' [data-grid-option-value="low"]');
+        $this->browser->wait()->until(fn () => $this->browser->executeScript('return document.activeElement.matches(arguments[0]) && !document.activeElement.hasAttribute("data-grid-editing");', [$priorityCell]));
+        self::assertSame('LOW', $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($priorityCell))->getText());
+        self::assertSame('low', $this->value($guiPriority));
+        self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        self::assertSame(\App\Enum\Priority::LOW, $entityManager->find(Project::class, $this->activeProjectId)->getPriority());
     }
 
     private function shiftTab(): void
@@ -833,6 +1056,32 @@ final class AdminBrowserTest extends PantherTestCase
         $this->saved('[data-testid="company-rates"]', $locale);
         self::assertSame('USD', $this->value('[data-testid="company-currency"]'));
         self::assertSame('1250.75', $this->value('[data-rate-id="1"] [data-testid="rate-value"]'));
+
+        // The standard rate is used by a current project: a new hourly rate asks first and saves nothing when dismissed.
+        $translator = self::getContainer()->get('translator');
+        $standardRow = '[data-testid="company-rate-row"][data-rate-id="1"]';
+        $this->fill($standardRow . ' [data-testid="rate-value"]', '1000,50');
+        $this->click($standardRow . ' [data-testid="rate-save"]');
+        $this->browser->wait()->until(WebDriverExpectedCondition::alertIsPresent());
+        $alert = $this->browser->getWebDriver()->switchTo()->alert();
+        self::assertSame($translator->trans('company.rates.confirm_project_budgets', ['%count%' => 1], null, $locale), $alert->getText());
+        $alert->dismiss();
+        $this->browser->waitForVisibility('[data-testid="company-rates"] [data-testid="save-status"][data-state="error"]');
+        self::assertSelectorTextContains('[data-testid="company-rates"] [data-testid="save-status"]', $translator->trans('company.rates.not_saved', [], null, $locale));
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertSame('1250.75', $entityManager->find(Rate::class, 1)->getValue());
+        self::assertNull($entityManager->find(Project::class, $this->activeProjectId)->getEstimatedBudget());
+        // Accepting saves the rate and recalculates the project budget from its 90 minutes.
+        $this->click($standardRow . ' [data-testid="rate-save"]');
+        $this->browser->wait()->until(WebDriverExpectedCondition::alertIsPresent());
+        $this->browser->getWebDriver()->switchTo()->alert()->accept();
+        $this->browser->waitFor($standardRow . ' input[value="1000.50"]');
+        $entityManager->clear();
+        self::assertSame(0, bccomp('1000.50', $entityManager->find(Rate::class, 1)->getValue(), 2));
+        $project = $entityManager->find(Project::class, $this->activeProjectId);
+        self::assertSame(90, $project->getEstimatedMinutes());
+        // 90 × 1000.50 / 60
+        self::assertSame('1500.75', $project->getEstimatedBudget());
 
         self::assertSame('DKK', $this->value('[data-rate-id="1"] [data-testid="rate-currency"]'));
         self::assertSame('USD', $this->value('[data-testid="company-rate-new"] [data-testid="rate-currency"]'));

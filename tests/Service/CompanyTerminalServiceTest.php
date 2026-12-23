@@ -19,7 +19,8 @@ final class CompanyTerminalServiceTest extends TestCase
     {
         $service = new \App\Service\Admin\CompanyAdminService($companies, $rates, $entityManager,
             $this->createStub(\Symfony\Component\Validator\Validator\ValidatorInterface::class),
-            dirname(__DIR__, 2), new \App\Service\CurrencyCatalog(dirname(__DIR__, 2)), new \App\Service\DecimalAmount());
+            dirname(__DIR__, 2), new \App\Service\CurrencyCatalog(dirname(__DIR__, 2)), new \App\Service\DecimalAmount(),
+            $this->createStub(\App\Repository\ProjectRepository::class), new \App\Service\ProjectEstimateCalculator());
         $translator = new \Symfony\Component\Translation\Translator('en');
         return new CompanyTerminalService($companies, $rates, $entityManager, $state, $security, $service, $translator);
     }
@@ -38,7 +39,7 @@ final class CompanyTerminalServiceTest extends TestCase
         $company = new Company();
         $companies = $this->createStub(CompanyRepository::class);
         $companies->method('findBy')->willReturn([$company]);
-        $companies->method('find')->willReturn($company);
+        $companies->method('findCurrent')->willReturn($company);
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())->method('flush');
         $service = $this->terminalService($companies, $this->createStub(RateRepository::class), $entityManager,
@@ -55,7 +56,7 @@ final class CompanyTerminalServiceTest extends TestCase
         $company = new Company();
         $companies = $this->createStub(CompanyRepository::class);
         $companies->method('findBy')->willReturn([$company]);
-        $companies->method('find')->willReturn($company);
+        $companies->method('findCurrent')->willReturn($company);
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())->method('persist')->with(self::callback(
             static fn ($rate) => $rate instanceof \App\Entity\Rate
@@ -100,7 +101,7 @@ final class CompanyTerminalServiceTest extends TestCase
         $company = new Company();
         $rate = (new \App\Entity\Rate())->setCompany($company)->setCurrency('EUR')->setName('Original')->setValue('10.00');
         $companies = $this->createStub(CompanyRepository::class);
-        $companies->method('find')->willReturn($company);
+        $companies->method('findCurrent')->willReturn($company);
         $rates = $this->createStub(RateRepository::class);
         $rates->method('find')->willReturn($rate);
         $entityManager = $this->createMock(EntityManagerInterface::class);
@@ -119,7 +120,7 @@ final class CompanyTerminalServiceTest extends TestCase
     {
         $rate = (new \App\Entity\Rate())->setCompany(new Company())->setName('Other')->setValue('10.00');
         $companies = $this->createStub(CompanyRepository::class);
-        $companies->method('find')->willReturn(new Company());
+        $companies->method('findCurrent')->willReturn(new Company());
         $rates = $this->createStub(RateRepository::class);
         $rates->method('find')->willReturn($rate);
         $entityManager = $this->createMock(EntityManagerInterface::class);
@@ -136,7 +137,7 @@ final class CompanyTerminalServiceTest extends TestCase
     {
         $company = new Company();
         $companies = $this->createStub(CompanyRepository::class);
-        $companies->method('find')->willReturn($company);
+        $companies->method('findCurrent')->willReturn($company);
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())->method('persist');
         $entityManager->expects(self::once())->method('flush');

@@ -2,6 +2,8 @@
 {# Resource list                                             #}
 {# ========================================================= #}
 
+{# Several lists can stay in the terminal output, so option IDs need a per-render key. #}
+{% set gridKey = 'terminal-grid-' ~ random() %}
 <div class="space-y-3">
     <div class="flex items-start justify-between gap-4">
         <div>
@@ -53,7 +55,7 @@
                         {# id and calculated columns cannot be edited from the table #}
                         {% set isReadonly = column.readonly|default(column.key == 'id') %}
 
-                        <td {% if isReadonly %}data-grid-readonly{% elseif rowUpdate is defined %}data-grid-field="{{ column.field|default(column.key) }}" data-grid-value="{{ editValue is iterable ? '' : editValue }}"{% endif %}
+                        <td {% if isReadonly %}data-grid-readonly{% elseif rowUpdate is defined %}data-grid-field="{{ column.field|default(column.key) }}" data-grid-value="{{ editValue is iterable ? '' : editValue }}"{% if column.options is defined %} data-grid-options="{{ gridKey }}-{{ column.field }}"{% endif %}{% if column.linkedFields is defined %} data-grid-linked="{{ column.linkedFields|join(' ') }}"{% endif %}{% endif %}
                             {% if column.editHint|default(null) %}title="{{ column.editHint|trans }}" aria-label="{{ column.label }}: {{ column.editHint|trans }}"{% endif %}
                             class="whitespace-nowrap px-3 py-2 {{ isReadonly ? 'bg-zinc-950/40 text-zinc-500' : 'text-zinc-300' }}">
                             {% if value is same as(true) %}
@@ -82,4 +84,15 @@
             </tbody>
         </table>
     </div>
+
+    {# Enum columns get a dropdown next to the typed editor; it stays hidden until a cell is edited. #}
+    {% if rowUpdate is defined %}
+        {% for column in columns|filter(column => column.options is defined) %}
+            {% include 'terminals/admin/terminal_commands/partials/_grid_options.html.twig' with {
+                listboxId: gridKey ~ '-' ~ column.field,
+                label: column.optionsLabel|default(column.label)|trans,
+                options: column.options,
+            } only %}
+        {% endfor %}
+    {% endif %}
 </div>

@@ -1,7 +1,7 @@
 {% if category == 'details' %}
     <label class="block" for="{{ formId }}_description">{{ 'project.fields.description'|trans }}</label>
     <textarea form="{{ formId }}" id="{{ formId }}_description" name="description" maxlength="255" data-testid="project-field-description" class="{{ inputClass }}">{{ project.description }}</textarea>
-    <div class="space-y-1"><label class="block" for="{{ formId }}_priority">{{ 'project.fields.priority'|trans }}</label><select form="{{ formId }}" id="{{ formId }}_priority" name="priority" data-testid="project-field-priority" aria-label="{{ 'project.fields.priority'|trans }}" class="{{ inputClass }}">
+    <div class="space-y-1"><label class="block" for="{{ formId }}_priority">{{ 'project.fields.priority'|trans }}</label><select form="{{ formId }}" id="{{ formId }}_priority" name="priority" data-grid-display-value="{{ project.priority.value|upper }}" data-testid="project-field-priority" aria-label="{{ 'project.fields.priority'|trans }}" class="{{ inputClass }}">
         {% for priority in priorities %}<option value="{{ priority.value }}" {% if project.priority.value == priority.value %}selected{% endif %}>{{ ('project.priority.' ~ priority.value)|trans }}</option>{% endfor %}
     </select></div>
     <div class="space-y-1"><label class="block" for="{{ formId }}_archived">{{ 'project.fields.archived'|trans }}</label><select form="{{ formId }}" id="{{ formId }}_archived" name="archived" data-testid="project-field-archived" aria-label="{{ 'project.fields.archived'|trans }}" class="{{ inputClass }}">
@@ -14,9 +14,9 @@
         <a href="{{ path('admin_project_download', {id: project.id}) }}" data-turbo="false" class="inline-block text-purple-600 dark:text-purple-400 underline">{{ 'project.download'|trans }}</a>
     {% endif %}
 {% elseif category == 'budget' %}
-    <div class="space-y-1"><label class="block" for="{{ formId }}_rate">{{ 'project.fields.rate'|trans }}</label><select form="{{ formId }}" id="{{ formId }}_rate" name="rate" data-action="change->project-form#updateBudgetFromEstimate" data-testid="project-field-rate" aria-label="{{ 'project.fields.rate'|trans }}" class="{{ inputClass }}">
+    <div class="space-y-1"><label class="block" for="{{ formId }}_rate">{{ 'project.fields.rate'|trans }}</label><select form="{{ formId }}" id="{{ formId }}_rate" name="rate" data-action="change->project-form#linkAfterRateChange" data-testid="project-field-rate" aria-label="{{ 'project.fields.rate'|trans }}" class="{{ inputClass }}">
         <option value="">—</option>
-        {% for rate in rates %}<option value="{{ rate.id }}" data-value="{{ rate.value }}" {% if project.rate and project.rate.id == rate.id %}selected{% endif %}>{{ rate.name }} ({{ rate.value }} {{ rate.currency|default('') }})</option>{% endfor %}
+        {% for rate in rates %}<option value="{{ rate.id }}" data-value="{{ rate.value }}" data-currency="{{ rate.currency }}" {% if project.rate and project.rate.id == rate.id %}selected{% endif %}>{{ rate.name }} ({{ rate.value }} {{ rate.currency|default('') }})</option>{% endfor %}
     </select></div>
 
     <label class="block" for="{{ formId }}_estimatedHours">{{ 'project.estimated_hours'|trans }}</label>
@@ -28,11 +28,20 @@
         <output for="{{ formId }}_estimatedHours" data-testid="project-estimated-time" class="whitespace-nowrap">{% if project.estimatedMinutes is not null %}{{ project.estimatedMinutes // 60 }}h {{ project.estimatedMinutes % 60 }}m{% else %}—{% endif %}</output>
     </div>
     <p id="{{ formId }}_hours_help" class="text-xs text-zinc-500">{{ 'project.hours_help'|trans }}</p>
-    <input type="hidden" form="{{ formId }}" name="estimatedMinutes" value="{{ project.estimatedMinutes }}" data-testid="project-field-estimatedMinutes">
-    <label class="block" for="{{ formId }}_estimatedBudget">{{ 'project.fields.estimatedBudget'|trans }} ({{ get_company().currency|default('DKK') }})</label>
-    <input form="{{ formId }}" id="{{ formId }}_estimatedBudget" name="estimatedBudget" value="{{ project.estimatedBudget is not null ? project.estimatedBudget|number_format(2, '.', '') : '' }}" inputmode="decimal" data-testid="project-field-estimatedBudget" class="{{ inputClass }}">
+    <input type="hidden" form="{{ formId }}" name="estimatedMinutes" value="{{ project.estimatedMinutes }}"
+           data-grid-display-value="{% if project.estimatedMinutes is not null %}{{ project.estimatedMinutes // 60 }}h {{ project.estimatedMinutes % 60 }}m{% endif %}" data-testid="project-field-estimatedMinutes">
+    <label class="block" for="{{ formId }}_estimatedBudget">{{ 'project.fields.estimatedBudget'|trans }} (<span data-project-budget-currency data-default-currency="{{ get_company().currency|default('DKK') }}">{{ project.rate.currency|default(get_company().currency|default('DKK')) }}</span>)</label>
+    {% set budgetParts = project.estimatedBudget is not null ? project.estimatedBudget|split('.') : [] %}
+    {% set budgetInputValue = budgetParts is not empty ? budgetParts[0] ~ '.' ~ ((budgetParts[1]|default('') ~ '00')|slice(0, 2)) : '' %}
+    <input form="{{ formId }}" id="{{ formId }}_estimatedBudget" name="estimatedBudget" value="{{ budgetInputValue }}" inputmode="decimal"
+           data-action="input->project-form#updateFromBudget change->project-form#showTypedBudgetForEstimate" aria-describedby="{{ formId }}_budget_status"
+           data-testid="project-field-estimatedBudget" class="{{ inputClass }}">
+    {# Tells the server which of time and budget was edited last, so it derives the other one. #}
+    <input type="hidden" form="{{ formId }}" name="estimateSource" value="estimatedMinutes" data-testid="project-field-estimateSource">
     <button type="button" data-action="project-form#calculateBudget" data-testid="project-calculate-budget" class="border border-amber-500/40 px-3 py-2 text-amber-600 dark:text-amber-400">{{ 'project.calculate'|trans }}</button>
-    <p data-project-form-target="calculation" data-testid="project-calculation-status" data-calculated="{{ 'project.calculated'|trans }}" role="status" aria-atomic="true" class="text-xs text-zinc-600 dark:text-zinc-400"></p>
+    <p id="{{ formId }}_budget_status" data-project-form-target="calculation" data-testid="project-calculation-status"
+       data-calculated="{{ 'project.calculated'|trans }}" data-without-rate="{{ 'project.invalid.budget_without_rate'|trans }}" data-zero-rate="{{ 'project.invalid.budget_with_zero_rate'|trans }}"
+       role="status" aria-atomic="true" class="text-xs text-zinc-600 dark:text-zinc-400"></p>
     <p class="text-xs text-zinc-500">{{ 'project.calculate_help'|trans }}</p>
     {% set used = isNew ? 0 : project.totalMinutesUsed %}
     <dl class="grid grid-cols-2 gap-2 border-y border-zinc-300 py-3 dark:border-zinc-700">

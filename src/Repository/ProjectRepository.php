@@ -54,6 +54,20 @@ class ProjectRepository extends ServiceEntityRepository
     }
 
     /**
+     * Current (non-archived) projects whose budget follows this rate.
+     *
+     * @return Project[]
+     */
+    public function findActiveByRate(\App\Entity\Rate $rate): array
+    {
+        return $this->createQueryBuilder('project')
+            ->andWhere('project.rate = :rate')->setParameter('rate', $rate)
+            ->andWhere('project.isArchived = :archived')->setParameter('archived', false)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Get projects where the user is assigned to a team.
      */
     public function findProjectsByUser(User $user): array

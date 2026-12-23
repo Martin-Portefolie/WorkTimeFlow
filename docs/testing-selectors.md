@@ -57,6 +57,11 @@ Field identifiers use the entity field names: `name`, `contactPerson`,
 The client detail view reached through the terminal uses `client-details` with
 `data-client-id`, and the same field/save identifiers scoped to that detail view.
 
+Terminal enum dropdowns (currently project priority in `p.l`) use
+`[data-testid="terminal-grid-options"]` for the listbox and
+`[data-testid="terminal-grid-option"][data-grid-option-value="high"]` for an option.
+The edited cell carries `data-grid-options` with the listbox ID; it is hidden until editing.
+
 ## Waiting for updates
 
 - Use visibility checks for dialogs: their contents exist while closed.
@@ -110,8 +115,8 @@ the row without reloading the page. Relation and value validation lives in
 controllers remain unchanged.
 
 Project modal controls use `project-dialog-close` and `project-dialog-save`.
-`project-calculate-budget` computes an editable estimate from the selected rate and
-minutes. `project-time-used` and `project-time-remaining` show persisted time totals.
+`project-calculate-budget` recalculates the budget from the selected rate and minutes
+and makes time the edited value again. `project-time-used` and `project-time-remaining` show persisted time totals.
 Todos and nested logs use `project-todo` and `project-timelog`. Escape/backdrop/Close
 dismisses a modal while retaining draft values. Save persists all fields and
 reopens the same category with feedback; required fields open their owning modal.
@@ -119,7 +124,10 @@ reopens the same category with feedback; required fields open their owning modal
 The project estimate slider uses `project-field-estimatedHours` (0–500 hours, step 5),
 with `project-estimated-time` as its visible output. `project-field-estimatedMinutes`
 is a hidden submitted field; existing non-step estimates are preserved until user input.
-Moving the slider or changing the rate recalculates the budget when both are set.
+Moving the slider recalculates the budget; typing in `project-field-estimatedBudget` sets the
+minutes to the nearest whole minute at once. The hidden `project-field-estimateSource` holds the
+value edited last, which a rate change keeps. `project-calculation-status` reports a budget that
+cannot set the time (no rate or rate 0).
 
 Project deadlines are editable directly in each row. `project-overdue` marks an
 active project whose saved deadline is before today; archived projects do not show
