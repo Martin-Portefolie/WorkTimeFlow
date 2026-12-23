@@ -4,7 +4,8 @@
 <section id="company_rates" data-testid="company-rates" class="space-y-2" data-controller="company-form"
          data-saving="{{ 'company.saving'|trans }}"
          data-error="{{ 'company.rates.failed'|trans }}"
-         data-confirm="{{ 'company.rates.confirm_delete'|trans }}">
+         data-confirm="{{ 'company.rates.confirm_delete'|trans }}"
+         data-not-saved="{{ 'company.rates.not_saved'|trans }}">
     <form id="company_currency_form" data-testid="company-currency-form" method="post" action="{{ path('admin_company_currency_update') }}" data-turbo="false"
           data-action="submit->company-form#saveRate:prevent" aria-labelledby="company_currency_title" aria-describedby="company_currency_help" class="border border-zinc-300 dark:border-zinc-800">
         <input type="hidden" name="_token" value="{{ csrf_token('company_currency') }}">

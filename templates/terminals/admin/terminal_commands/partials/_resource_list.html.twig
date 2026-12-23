@@ -55,7 +55,7 @@
                         {# id and calculated columns cannot be edited from the table #}
                         {% set isReadonly = column.readonly|default(column.key == 'id') %}
 
-                        <td {% if isReadonly %}data-grid-readonly{% elseif rowUpdate is defined %}data-grid-field="{{ column.field|default(column.key) }}" data-grid-value="{{ editValue is iterable ? '' : editValue }}"{% if column.options is defined %} data-grid-options="{{ gridKey }}-{{ column.field }}"{% endif %}{% endif %}
+                        <td {% if isReadonly %}data-grid-readonly{% elseif rowUpdate is defined %}data-grid-field="{{ column.field|default(column.key) }}" data-grid-value="{{ editValue is iterable ? '' : editValue }}"{% if column.options is defined %} data-grid-options="{{ gridKey }}-{{ column.field }}"{% endif %}{% if column.linkedFields is defined %} data-grid-linked="{{ column.linkedFields|join(' ') }}"{% endif %}{% endif %}
                             {% if column.editHint|default(null) %}title="{{ column.editHint|trans }}" aria-label="{{ column.label }}: {{ column.editHint|trans }}"{% endif %}
                             class="whitespace-nowrap px-3 py-2 {{ isReadonly ? 'bg-zinc-950/40 text-zinc-500' : 'text-zinc-300' }}">
                             {% if value is same as(true) %}

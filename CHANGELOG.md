@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Keep the single company at ID 1 and preserve its rates when repairing an existing installation with a generated company ID.
 - Shift+Tab moves backwards through terminal table cells, skipping read-only fields and saving before moving while editing. It replaces the former page-cycling shortcut; use the displayed commands to change pages.
 - Keep Tab focus on the final terminal table cell after saving or navigating, including project deadlines. Esc still returns to the terminal input.
 - Keep terminal size controls visible above the output: expand arrows open fullscreen, and a top-right close icon restores the compact terminal.
@@ -15,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep pending terminal cell saves intact when Escape is pressed or another cell is clicked before the response arrives.
 
 ### Added
+- Edit the project budget estimate in the terminal table (`p.l`) through the Projects GUI endpoint and shared `ProjectAdminService` validation. A decimal comma or dot with at most 2 decimals is accepted without currency conversion. An open GUI row follows the save unless its budget field has an unsaved change.
+- Link project time estimate, budget and rate in both directions for the Projects GUI and terminal table: budget = hourly rate × minutes / 60 rounded to whole cents, and an edited budget sets the time to the nearest whole minute before the budget is recalculated from it (5 h at 200 = 1000; 1200 = 6 h). A rate of 0 gives budget 0, and a positive budget without a usable rate is rejected. The GUI updates the counterpart field immediately and respects the value edited last when another rate is selected.
+- Changing the hourly value of a rate used by current projects now asks for confirmation in the Rates panel (and requires `--confirm` for `rates:update`) and then recalculates those projects' budgets from their stored minutes. The server enforces the confirmation; archived projects and rate currencies are not changed.
 - Choose project priority in the terminal table (`p.l`) from a keyboard- and mouse-operable dropdown with translated labels, alongside typing `low`, `medium`, `high` or `critical` directly. Server validation is unchanged; Client stays read-only without a dropdown.
 - Edit project priority in the terminal table (`p.l`) as `low`, `medium`, `high` or `critical` through the Projects GUI endpoint and shared `ProjectAdminService` validation. An open GUI row updates its priority select and label unless the select has an unsaved change; terminal grid sync now supports select fields.
 - Edit the project time estimate in the terminal table (`p.l`) as whole minutes through the Projects GUI endpoint and shared `ProjectAdminService` validation. Exact minutes are kept, an empty value clears the estimate, and an open GUI row follows the save unless its hours slider has an unsaved change.

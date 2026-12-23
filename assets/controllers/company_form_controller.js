@@ -88,12 +88,14 @@ export default class extends Controller {
         buttons.forEach(button => { button.disabled = true; });
         showStatus(this.statusTarget, this.element.dataset.saving, 'saving');
         try {
-            // A control named "action" shadows the form.action property.
-            const response = await fetch(form.getAttribute('action'), {
-                method: 'POST',
-                headers: { 'Accept': 'text/html, application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                body,
-            });
+            let response = await this.postRate(form, body);
+            // A new hourly rate recalculates current project budgets; the server only saves after confirmation.
+            const confirmation = response.status === 409 ? await response.clone().json().catch(() => ({})) : {};
+            if (confirmation.confirm) {
+                if (!window.confirm(confirmation.confirm)) throw new Error(this.element.dataset.notSaved);
+                body.set('confirmProjectBudgets', '1');
+                response = await this.postRate(form, body);
+            }
             if (!response.ok) {
                 const result = await response.json();
                 throw new Error(result.error || this.element.dataset.error);
@@ -109,6 +111,15 @@ export default class extends Controller {
             this.savingRate = false;
             buttons.forEach(button => { button.disabled = false; });
         }
+    }
+
+    postRate(form, body) {
+        // A control named "action" shadows the form.action property.
+        return fetch(form.getAttribute('action'), {
+            method: 'POST',
+            headers: { 'Accept': 'text/html, application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body,
+        });
     }
 
     async saveName() {

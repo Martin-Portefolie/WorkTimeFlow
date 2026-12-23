@@ -28,7 +28,7 @@ class AppExtension extends AbstractExtension
 
     public function getCompany(): ?Company
     {
-        return $this->companies->find(1);
+        return $this->companies->findCurrent();
     }
 
     public function getCompanyLogo(?Company $company): string

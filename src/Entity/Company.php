@@ -28,9 +28,8 @@ class Company
     }
 
     #[ORM\Id]
-    #[ORM\GeneratedValue]
     #[ORM\Column]
-    private ?int $id = null;
+    private int $id = 1;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $name = null;
@@ -50,7 +49,7 @@ class Company
     }
 
 
-    public function getId(): ?int
+    public function getId(): int
     {
         return $this->id;
     }

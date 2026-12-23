@@ -3,8 +3,10 @@
 namespace App\Service\Admin;
 
 use App\Entity\Project;
+use App\Entity\Rate;
 use App\Enum\Priority;
 use App\Repository\{ProjectRepository, ClientRepository, RateRepository, TeamRepository};
+use App\Service\ProjectEstimateCalculator;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class ProjectAdminService
@@ -15,6 +17,7 @@ final class ProjectAdminService
         private readonly RateRepository $rates,
         private readonly TeamRepository $teams,
         private readonly EntityManagerInterface $entityManager,
+        private readonly ProjectEstimateCalculator $estimateCalculator,
     ) {}
 
     public function list(): array
@@ -45,9 +48,10 @@ final class ProjectAdminService
         $rateId = $this->text($data, 'rate');
         $rate = $rateId !== '' && ctype_digit($rateId) ? $this->rates->find((int) $rateId) : null;
         if ($rateId !== '' && !$rate) $this->invalid('rate');
-        $budget = str_replace(',', '.', $this->text($data, 'estimatedBudget'));
-        if ($budget !== '' && !preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D', $budget)) $this->invalid('estimatedBudget');
+        $estimatedBudget = $this->validateEstimatedBudget($data);
         $estimatedMinutes = $this->validateEstimatedMinutes($data);
+        $budgetIsEdited = $this->validateEstimateSource($data) === 'estimatedBudget';
+        [$estimatedMinutes, $estimatedBudget] = $this->linkChangedEstimate($project, $estimatedMinutes, $estimatedBudget, $rate, $budgetIsEdited);
         $archived = $this->text($data, 'archived');
         $paid = $this->text($data, 'paid');
         if (!in_array($archived, ['0', '1'], true)) $this->invalid('archived');
@@ -65,7 +69,7 @@ final class ProjectAdminService
         // Validate all values and relations before mutating the managed entity.
         $project->setName($name)->setDescription($description === '' ? null : $description)
             ->setClient($client)->setDeadline($deadline)->setPriority($priority)->setRate($rate)
-            ->setEstimatedBudget($budget === '' ? null : $budget)
+            ->setEstimatedBudget($estimatedBudget)
             ->setEstimatedTime($estimatedMinutes)
             ->setArchived($archived === '1')->setIsPaid($paid === '1');
         foreach ($project->getTeams()->toArray() as $team) {
@@ -82,18 +86,26 @@ final class ProjectAdminService
         $hasDeadline = array_key_exists('deadline', $data);
         $hasPriority = array_key_exists('priority', $data);
         $hasEstimatedMinutes = array_key_exists('estimatedMinutes', $data);
-        if (!$hasName && !$hasDeadline && !$hasPriority && !$hasEstimatedMinutes) {
+        $hasEstimatedBudget = array_key_exists('estimatedBudget', $data);
+        if (!$hasName && !$hasDeadline && !$hasPriority && !$hasEstimatedMinutes && !$hasEstimatedBudget) {
             throw new \InvalidArgumentException('project.nothing_to_update');
         }
         // Validate every submitted field before changing any value.
         $name = $hasName ? $this->validateName($data['name']) : null;
         $deadline = $hasDeadline ? $this->validateDeadline($data['deadline']) : null;
         $priority = $hasPriority ? $this->validatePriority($data) : null;
-        $estimatedMinutes = $hasEstimatedMinutes ? $this->validateEstimatedMinutes($data) : null;
+        $hasEstimate = $hasEstimatedMinutes || $hasEstimatedBudget;
+        // A terminal cell saves one side of the estimate; the other side follows through the project rate.
+        $estimate = $hasEstimate ? $this->estimateCalculator->link(
+            $hasEstimatedMinutes ? $this->validateEstimatedMinutes($data) : $project->getEstimatedMinutes(),
+            $hasEstimatedBudget ? $this->validateEstimatedBudget($data) : $project->getEstimatedBudget(),
+            $project->getRate(),
+            !$hasEstimatedMinutes,
+        ) : null;
         if ($hasName) $project->setName($name);
         if ($hasDeadline) $project->setDeadline($deadline);
         if ($hasPriority) $project->setPriority($priority);
-        if ($hasEstimatedMinutes) $project->setEstimatedTime($estimatedMinutes);
+        if ($hasEstimate) $project->setEstimatedTime($estimate[0])->setEstimatedBudget($estimate[1]);
         $this->entityManager->flush();
     }
 
@@ -114,6 +126,53 @@ final class ProjectAdminService
         if (!ctype_digit($minutes) || (float) $minutes > 2147483647) $this->invalid('estimatedMinutes');
 
         return (int) $minutes;
+    }
+
+    // The GUI reports which of time and budget the user edited last; time is the default.
+    private function validateEstimateSource(array $data): string
+    {
+        $source = $this->text($data, 'estimateSource');
+        if ($source === '') return 'estimatedMinutes';
+        if (!in_array($source, ['estimatedMinutes', 'estimatedBudget'], true)) $this->invalid('estimateSource');
+
+        return $source;
+    }
+
+    /**
+     * Links time and budget through the rate only when one of them or the rate changed,
+     * so saving other fields never rewrites a budget entered before the values were linked.
+     *
+     * @return array{?int, ?string}
+     */
+    private function linkChangedEstimate(Project $project, ?int $minutes, ?string $budget, ?Rate $rate, bool $budgetIsEdited): array
+    {
+        $estimateUnchanged = $minutes === $project->getEstimatedMinutes()
+            && $this->sameAmount($budget, $project->getEstimatedBudget())
+            && $rate === $project->getRate();
+        if ($estimateUnchanged && !$budgetIsEdited) return [$minutes, $project->getEstimatedBudget()];
+
+        return $this->estimateCalculator->link($minutes, $budget, $rate, $budgetIsEdited);
+    }
+
+    // The database may return a decimal with another scale than the normalized input.
+    private function sameAmount(?string $firstAmount, ?string $secondAmount): bool
+    {
+        if ($firstAmount === null || $secondAmount === null) return $firstAmount === $secondAmount;
+
+        return bccomp($firstAmount, $secondAmount, 2) === 0;
+    }
+
+    // The budget stays a decimal string, so the stored value is never rounded through a float.
+    // A decimal comma is accepted like a dot; an empty value clears the budget.
+    private function validateEstimatedBudget(array $data): ?string
+    {
+        $budget = str_replace(',', '.', $this->text($data, 'estimatedBudget'));
+        if ($budget === '') return null;
+        if (!preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D', $budget)) $this->invalid('estimatedBudget');
+
+        [$wholeAmount, $fractionalAmount] = array_pad(explode('.', $budget, 2), 2, '');
+
+        return $wholeAmount . '.' . str_pad($fractionalAmount, 2, '0');
     }
 
     private function validateDeadline(mixed $value): \DateTime

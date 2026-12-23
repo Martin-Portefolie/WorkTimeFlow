@@ -13,6 +13,7 @@ use App\Service\Admin\ClientAdminService;
 use App\Form\Admin\CompanyFlowData;
 use App\Form\Admin\CompanyFlowType;
 use App\Service\Admin\CompanyAdminService;
+use App\Service\Admin\RateChangeNeedsConfirmation;
 use App\Service\Terminal\TerminalService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -272,13 +273,16 @@ final class AdminController extends AbstractController
                 $value = (string) $request->request->get('value', '');
                 $currency = $request->request->has('currency') ? (string) $request->request->get('currency') : null;
                 if ($id > 0) {
-                    $service->updateRate($id, $name, $value, $currency);
+                    $service->updateRate($id, $name, $value, $currency, $request->request->get('confirmProjectBudgets') === '1');
                 } else {
                     $service->createRate($name, $value, $currency);
                 }
             } else {
                 return $this->json(['error' => $translator->trans('company.rates.failed')], Response::HTTP_BAD_REQUEST);
             }
+        } catch (RateChangeNeedsConfirmation $exception) {
+            // Nothing is saved; the GUI asks the user and repeats the save with confirmProjectBudgets=1.
+            return $this->json(['confirm' => $translator->trans($exception->getMessage(), ['%count%' => $exception->affectedProjectCount])], Response::HTTP_CONFLICT);
         } catch (\InvalidArgumentException $exception) {
             return $this->json(['error' => $translator->trans($exception->getMessage())], Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (ForeignKeyConstraintViolationException) {

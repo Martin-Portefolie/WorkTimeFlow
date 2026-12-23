@@ -143,6 +143,7 @@ export class TerminalTableNavigation {
             const savedValue = savedInput?.value ?? value;
             cell.dataset.gridValue = savedValue;
             this.finishEdit(cell, savedInput?.dataset.gridDisplayValue ?? savedValue);
+            this.refreshLinkedCells(row, cell, savedRow);
             cell.focus({ preventScroll: true });
             document.dispatchEvent(new CustomEvent('wtf:grid:saved', {
                 detail: { resource: this.table?.dataset.gridResource, id: row.dataset.gridId, field, value: savedValue, savedRow },
@@ -162,6 +163,19 @@ export class TerminalTableNavigation {
             this.savingEdit = false;
             cell.removeAttribute('aria-busy');
         }
+    }
+
+    // Some fields are derived from each other on the server (e.g. project time and budget);
+    // the linked cells show the values from the saved row.
+    refreshLinkedCells(row, cell, savedRow) {
+        const linkedFields = (cell.dataset.gridLinked || '').split(' ').filter(Boolean);
+        linkedFields.forEach(linkedField => {
+            const linkedCell = row.querySelector(`td[data-grid-field="${linkedField}"]`);
+            const savedInput = savedRow.querySelector(`[name="${linkedField}"]`);
+            if (!linkedCell || !savedInput) return;
+            linkedCell.dataset.gridValue = savedInput.value;
+            linkedCell.textContent = (savedInput.dataset.gridDisplayValue ?? savedInput.value) || '—';
+        });
     }
 
     keydown(event) {

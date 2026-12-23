@@ -3,11 +3,15 @@
 namespace App\Tests\Service;
 
 use App\Entity\Company;
+use App\Entity\Project;
 use App\Entity\Rate;
 use App\Repository\CompanyRepository;
+use App\Repository\ProjectRepository;
 use App\Repository\RateRepository;
 use App\Service\Admin\CompanyAdminService;
+use App\Service\Admin\RateChangeNeedsConfirmation;
 use App\Service\CurrencyCatalog;
+use App\Service\ProjectEstimateCalculator;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -15,14 +19,65 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 final class CompanyRatesTest extends TestCase
 {
-    private function service(EntityManagerInterface $entityManager, Company $company, ?Rate $rate = null, bool $inUse = false): CompanyAdminService
+    /** @param Project[] $activeProjects */
+    private function service(EntityManagerInterface $entityManager, Company $company, ?Rate $rate = null, bool $inUse = false, array $activeProjects = []): CompanyAdminService
     {
         $companies = $this->createStub(CompanyRepository::class);
-        $companies->method('find')->willReturn($company);
+        $companies->method('findCurrent')->willReturn($company);
         $rates = $this->createStub(RateRepository::class);
         $rates->method('find')->willReturn($rate);
-        $rates->method('isUsedByProject')->willReturn($inUse);
-        return new CompanyAdminService($companies, $rates, $entityManager, $this->createStub(ValidatorInterface::class), sys_get_temp_dir(), new CurrencyCatalog(dirname(__DIR__, 2)), new \App\Service\DecimalAmount());
+        $rates->method('isUsedByProject')->willReturn($inUse || $activeProjects !== []);
+        $projects = $this->createStub(ProjectRepository::class);
+        $projects->method('findActiveByRate')->willReturn($activeProjects);
+        return new CompanyAdminService($companies, $rates, $entityManager, $this->createStub(ValidatorInterface::class), sys_get_temp_dir(), new CurrencyCatalog(dirname(__DIR__, 2)), new \App\Service\DecimalAmount(), $projects, new ProjectEstimateCalculator());
+    }
+
+    public function testValueChangeForCurrentProjectsRequiresConfirmation(): void
+    {
+        $company = new Company();
+        $rate = (new Rate())->setCurrency('DKK')->setCompany($company)->setName('Developer')->setValue('200.00');
+        $project = (new Project())->setRate($rate)->setEstimatedTime(300)->setEstimatedBudget('1000.00');
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::never())->method('flush');
+        try {
+            $this->service($entityManager, $company, $rate, activeProjects: [$project])->updateRate(1, 'Developer', '250');
+            self::fail('Rate value changed without confirmation.');
+        } catch (RateChangeNeedsConfirmation $exception) {
+            self::assertSame(1, $exception->affectedProjectCount);
+        }
+        self::assertSame('200.00', $rate->getValue());
+        self::assertSame('1000.00', $project->getEstimatedBudget());
+    }
+
+    public function testConfirmedValueChangeRecalculatesBudgetsFromMinutes(): void
+    {
+        $company = new Company();
+        $rate = (new Rate())->setCurrency('EUR')->setCompany($company)->setName('Developer')->setValue('200.00');
+        $estimatedProject = (new Project())->setRate($rate)->setEstimatedTime(361)->setEstimatedBudget('1203.33');
+        $unestimatedProject = (new Project())->setRate($rate)->setEstimatedBudget('500.00');
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::once())->method('flush');
+        $this->service($entityManager, $company, $rate, activeProjects: [$estimatedProject, $unestimatedProject])
+            ->updateRate(1, 'Developer', '250', null, true);
+        self::assertSame('250.00', $rate->getValue());
+        self::assertSame('EUR', $rate->getCurrency());
+        // Minutes stay exact; 361 × 250 / 60 = 1504.1666… is rounded to whole cents.
+        self::assertSame(361, $estimatedProject->getEstimatedMinutes());
+        self::assertSame('1504.17', $estimatedProject->getEstimatedBudget());
+        self::assertNull($unestimatedProject->getEstimatedMinutes());
+        self::assertNull($unestimatedProject->getEstimatedBudget());
+    }
+
+    public function testRenamingRateWithSameValueNeedsNoConfirmation(): void
+    {
+        $company = new Company();
+        $rate = (new Rate())->setCurrency('DKK')->setCompany($company)->setName('Developer')->setValue('200.00');
+        $project = (new Project())->setRate($rate)->setEstimatedTime(90)->setEstimatedBudget('1250.50');
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::once())->method('flush');
+        $this->service($entityManager, $company, $rate, activeProjects: [$project])->updateRate(1, 'Senior developer', '200,0');
+        self::assertSame('Senior developer', $rate->getName());
+        self::assertSame('1250.50', $project->getEstimatedBudget());
     }
 
     public function testCurrencyChangeDoesNotConvertRates(): void

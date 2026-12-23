@@ -5,6 +5,7 @@ namespace App\Tests\Service;
 use App\Entity\{Project, Client, Rate, Team};
 use App\Repository\{ProjectRepository, ClientRepository, RateRepository, TeamRepository};
 use App\Service\Admin\ProjectAdminService;
+use App\Service\ProjectEstimateCalculator;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -19,7 +20,12 @@ final class ProjectAdminServiceTest extends TestCase
         $rates->method('find')->willReturnCallback(static fn ($id) => $id === 1 ? $rate : null);
         $teams = $this->createStub(TeamRepository::class);
         $teams->method('find')->willReturnCallback(static fn ($id) => $id === 1 ? $team : null);
-        return new ProjectAdminService($this->createStub(ProjectRepository::class), $clients, $rates, $teams, $entityManager);
+        return new ProjectAdminService($this->createStub(ProjectRepository::class), $clients, $rates, $teams, $entityManager, new ProjectEstimateCalculator());
+    }
+
+    private function rate(string $hourlyRate): Rate
+    {
+        return (new Rate())->setCurrency('DKK')->setValue($hourlyRate);
     }
 
     private function data(): array
@@ -32,13 +38,14 @@ final class ProjectAdminServiceTest extends TestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())->method('persist');
         $entityManager->expects(self::once())->method('flush');
-        $client = new Client(); $rate = (new Rate())->setCurrency('DKK'); $team = new Team();
+        $client = new Client(); $rate = $this->rate('200.00'); $team = new Team();
         $project = new Project();
         $this->service($entityManager, $client, $rate, $team)->save($project, $this->data());
         self::assertSame('Website', $project->getName());
         self::assertSame($client, $project->getClient());
         self::assertSame($rate, $project->getRate());
-        self::assertSame('1250.50', $project->getEstimatedBudget());
+        // Time is the default edited value, so the submitted budget is replaced by 90 min × 200 / 60.
+        self::assertSame('300.00', $project->getEstimatedBudget());
         self::assertSame(90, $project->getEstimatedMinutes());
         self::assertTrue($team->getProjects()->contains($project));
         self::assertTrue($project->isPaid());
@@ -49,7 +56,7 @@ final class ProjectAdminServiceTest extends TestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::never())->method('persist');
         $entityManager->expects(self::once())->method('flush');
-        $client = new Client(); $rate = (new Rate())->setCurrency('DKK'); $team = new Team();
+        $client = new Client(); $rate = $this->rate('200.00'); $team = new Team();
         $project = (new Project())->setRate($rate)->addTeam($team)->setEstimatedBudget('12.00')->setEstimatedTime(50);
         (new \ReflectionProperty(Project::class, 'id'))->setValue($project, 1);
         $data = array_replace($this->data(), ['rate' => '', 'teams' => [], 'estimatedBudget' => '', 'estimatedMinutes' => '']);
@@ -134,31 +141,77 @@ final class ProjectAdminServiceTest extends TestCase
         self::assertSame($originalDeadline, $project->getDeadline());
     }
 
-    public function testEstimateUpdateKeepsExactMinutesAndOtherData(): void
+    public function testEstimateUpdateKeepsExactMinutesAndRecalculatesBudget(): void
     {
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())->method('flush');
         $entityManager->expects(self::never())->method('persist');
         $deadline = new \DateTime('2027-03-15');
-        $project = (new Project())->setName('Original')->setDeadline($deadline)
+        $rate = $this->rate('200.00');
+        $project = (new Project())->setName('Original')->setDeadline($deadline)->setRate($rate)
             ->setEstimatedTime(90)->setEstimatedBudget('1250.50');
-        $this->service($entityManager, new Client(), new Rate(), new Team())
+        $this->service($entityManager, new Client(), $rate, new Team())
             ->updateDetails($project, ['estimatedMinutes' => ' 1441 ']);
         self::assertSame(1441, $project->getEstimatedMinutes());
+        // 1441 × 200 / 60 = 4803.333… is rounded to whole cents.
+        self::assertSame('4803.33', $project->getEstimatedBudget());
         self::assertSame('Original', $project->getName());
         self::assertSame($deadline, $project->getDeadline());
-        self::assertSame('1250.50', $project->getEstimatedBudget());
+        self::assertSame($rate, $project->getRate());
     }
 
-    public function testEmptyEstimateClearsOnlyTheEstimate(): void
+    public function testFiveHoursAtTwoHundredGiveBudgetOneThousand(): void
+    {
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $rate = $this->rate('200.00');
+        $project = (new Project())->setName('Original')->setRate($rate);
+        $this->service($entityManager, new Client(), $rate, new Team())
+            ->updateDetails($project, ['estimatedMinutes' => '300']);
+        self::assertSame('1000.00', $project->getEstimatedBudget());
+    }
+
+    public function testEmptyEstimateClearsEstimateAndBudget(): void
     {
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())->method('flush');
-        $project = (new Project())->setName('Original')->setEstimatedTime(90)->setEstimatedBudget('1250.50');
-        $this->service($entityManager, new Client(), new Rate(), new Team())
+        $rate = $this->rate('200.00');
+        $project = (new Project())->setName('Original')->setRate($rate)->setEstimatedTime(90)->setEstimatedBudget('300.00');
+        $this->service($entityManager, new Client(), $rate, new Team())
             ->updateDetails($project, ['estimatedMinutes' => '']);
         self::assertNull($project->getEstimatedMinutes());
-        self::assertSame('1250.50', $project->getEstimatedBudget());
+        self::assertNull($project->getEstimatedBudget());
+    }
+
+    public function testEstimateWithZeroRateGivesZeroBudget(): void
+    {
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $rate = $this->rate('0.00');
+        $project = (new Project())->setName('Original')->setRate($rate)->setEstimatedBudget('1200.50');
+        $this->service($entityManager, new Client(), $rate, new Team())
+            ->updateDetails($project, ['estimatedMinutes' => '265']);
+        self::assertSame(265, $project->getEstimatedMinutes());
+        self::assertSame('0.00', $project->getEstimatedBudget());
+    }
+
+    public function testEstimateWithoutRateHasNoBudget(): void
+    {
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $project = (new Project())->setName('Original')->setEstimatedBudget('1200.50');
+        $this->service($entityManager, new Client(), new Rate(), new Team())
+            ->updateDetails($project, ['estimatedMinutes' => '265']);
+        self::assertSame(265, $project->getEstimatedMinutes());
+        self::assertNull($project->getEstimatedBudget());
+    }
+
+    public function testBudgetIsRoundedHalfUpToWholeCents(): void
+    {
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $rate = $this->rate('0.30');
+        $project = (new Project())->setName('Original')->setRate($rate);
+        $this->service($entityManager, new Client(), $rate, new Team())
+            ->updateDetails($project, ['estimatedMinutes' => '1']);
+        // 0.30 / 60 = 0.005 exactly.
+        self::assertSame('0.01', $project->getEstimatedBudget());
     }
 
     public static function invalidEstimatedMinutes(): iterable
@@ -185,6 +238,147 @@ final class ProjectAdminServiceTest extends TestCase
         }
         self::assertSame('Original', $project->getName());
         self::assertSame(90, $project->getEstimatedMinutes());
+    }
+
+    public static function validBudgets(): iterable
+    {
+        yield 'six hours at 200' => ['1200', 360, '1200.00'];
+        yield 'decimal comma rounds down to whole minutes' => [' 1200,5 ', 360, '1200.00'];
+        yield 'half a minute or more rounds up' => ['1201.67', 361, '1203.33'];
+        yield 'zero' => ['0', 0, '0.00'];
+    }
+
+    #[DataProvider('validBudgets')]
+    public function testBudgetUpdateDerivesWholeMinutesAndRecalculatesBudget(string $input, int $storedMinutes, string $storedBudget): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::once())->method('flush');
+        $entityManager->expects(self::never())->method('persist');
+        $deadline = new \DateTime('2027-03-15');
+        $rate = $this->rate('200.00');
+        $project = (new Project())->setName('Original')->setDeadline($deadline)->setRate($rate)
+            ->setEstimatedTime(300)->setEstimatedBudget('1000.00');
+        $this->service($entityManager, new Client(), $rate, new Team())
+            ->updateDetails($project, ['estimatedBudget' => $input]);
+        self::assertSame($storedMinutes, $project->getEstimatedMinutes());
+        self::assertSame($storedBudget, $project->getEstimatedBudget());
+        self::assertSame('Original', $project->getName());
+        self::assertSame($deadline, $project->getDeadline());
+        self::assertSame($rate, $project->getRate());
+    }
+
+    public function testEmptyBudgetClearsBudgetAndEstimate(): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::once())->method('flush');
+        $rate = $this->rate('200.00');
+        $project = (new Project())->setName('Original')->setRate($rate)->setEstimatedTime(90)->setEstimatedBudget('300.00');
+        $this->service($entityManager, new Client(), $rate, new Team())
+            ->updateDetails($project, ['estimatedBudget' => ' ']);
+        self::assertNull($project->getEstimatedBudget());
+        self::assertNull($project->getEstimatedMinutes());
+    }
+
+    public function testZeroBudgetWithZeroRateKeepsEstimate(): void
+    {
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $rate = $this->rate('0.00');
+        $project = (new Project())->setName('Original')->setRate($rate)->setEstimatedTime(265)->setEstimatedBudget('0.00');
+        $this->service($entityManager, new Client(), $rate, new Team())
+            ->updateDetails($project, ['estimatedBudget' => '0']);
+        self::assertSame(265, $project->getEstimatedMinutes());
+        self::assertSame('0.00', $project->getEstimatedBudget());
+    }
+
+    public static function budgetsThatCannotBeTurnedIntoTime(): iterable
+    {
+        yield 'zero rate' => ['0.00', '1200.50', 'project.invalid.budget_with_zero_rate'];
+        yield 'no rate' => [null, '1200.50', 'project.invalid.budget_without_rate'];
+        yield 'more minutes than can be stored' => ['200.00', '9999999999999.99', 'project.invalid.budget_too_large'];
+    }
+
+    #[DataProvider('budgetsThatCannotBeTurnedIntoTime')]
+    public function testPositiveBudgetIsRejectedWhenTimeCannotBeDerived(?string $hourlyRate, string $budget, string $error): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::never())->method('flush');
+        $rate = $hourlyRate === null ? null : $this->rate($hourlyRate);
+        $project = (new Project())->setName('Original')->setRate($rate)->setEstimatedTime(265)->setEstimatedBudget('0.00');
+        try {
+            $this->service($entityManager, new Client(), new Rate(), new Team())
+                ->updateDetails($project, ['name' => 'Changed', 'estimatedBudget' => $budget]);
+            self::fail('Budget accepted without a way to derive the time.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertSame($error, $exception->getMessage());
+        }
+        self::assertSame('Original', $project->getName());
+        self::assertSame(265, $project->getEstimatedMinutes());
+        self::assertSame('0.00', $project->getEstimatedBudget());
+    }
+
+    public function testGuiSaveWithNewRateRecalculatesBudgetFromTime(): void
+    {
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $oldRate = $this->rate('100.00'); $newRate = $this->rate('200.00');
+        $project = (new Project())->setName('Original')->setRate($oldRate)->setEstimatedTime(300)->setEstimatedBudget('500.00');
+        (new \ReflectionProperty(Project::class, 'id'))->setValue($project, 1);
+        $data = array_replace($this->data(), ['estimatedMinutes' => '300', 'estimatedBudget' => '500.00']);
+        $this->service($entityManager, new Client(), $newRate, new Team())->save($project, $data);
+        self::assertSame($newRate, $project->getRate());
+        self::assertSame(300, $project->getEstimatedMinutes());
+        self::assertSame('1000.00', $project->getEstimatedBudget());
+    }
+
+    public function testGuiSaveWithEditedBudgetDerivesTime(): void
+    {
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $rate = $this->rate('200.00');
+        $project = (new Project())->setName('Original')->setRate($rate)->setEstimatedTime(300)->setEstimatedBudget('1000.00');
+        (new \ReflectionProperty(Project::class, 'id'))->setValue($project, 1);
+        $data = array_replace($this->data(), ['estimatedMinutes' => '300', 'estimatedBudget' => '1200', 'estimateSource' => 'estimatedBudget']);
+        $this->service($entityManager, new Client(), $rate, new Team())->save($project, $data);
+        self::assertSame(360, $project->getEstimatedMinutes());
+        self::assertSame('1200.00', $project->getEstimatedBudget());
+    }
+
+    public function testGuiSaveOfOtherFieldsKeepsUnlinkedOlderBudget(): void
+    {
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $rate = $this->rate('200.00');
+        $project = (new Project())->setName('Original')->setRate($rate)->setEstimatedTime(90)->setEstimatedBudget('1250.5');
+        (new \ReflectionProperty(Project::class, 'id'))->setValue($project, 1);
+        $this->service($entityManager, new Client(), $rate, new Team())->save($project, $this->data());
+        self::assertSame('Website', $project->getName());
+        self::assertSame(90, $project->getEstimatedMinutes());
+        self::assertSame('1250.5', $project->getEstimatedBudget());
+    }
+
+    public static function invalidBudgets(): iterable
+    {
+        yield ['-1'];
+        yield ['1.001'];
+        yield ['1,2,3'];
+        yield ['1 200'];
+        yield ['10000000000000'];
+        yield ['DKK 100'];
+        yield [['100']];
+    }
+
+    #[DataProvider('invalidBudgets')]
+    public function testInvalidBudgetDoesNotPartiallyUpdateName(mixed $budget): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects(self::never())->method('flush');
+        $project = (new Project())->setName('Original')->setEstimatedBudget('1250.50');
+        try {
+            $this->service($entityManager, new Client(), new Rate(), new Team())
+                ->updateDetails($project, ['name' => 'Changed', 'estimatedBudget' => $budget]);
+            self::fail('Invalid budget accepted.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertSame('project.invalid.estimatedBudget', $exception->getMessage());
+        }
+        self::assertSame('Original', $project->getName());
+        self::assertSame('1250.50', $project->getEstimatedBudget());
     }
 
     public function testPriorityUpdateKeepsOtherData(): void
@@ -270,6 +464,7 @@ final class ProjectAdminServiceTest extends TestCase
         yield ['estimatedBudget', '1.001'];
         yield ['estimatedMinutes', '-1'];
         yield ['estimatedMinutes', '2147483648'];
+        yield ['estimateSource', 'rate'];
         yield ['archived', 'yes'];
         yield ['paid', ['1']];
     }
@@ -280,7 +475,7 @@ final class ProjectAdminServiceTest extends TestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::never())->method('flush');
         $entityManager->expects(self::never())->method('persist');
-        $client = new Client(); $rate = (new Rate())->setCurrency('DKK'); $team = new Team();
+        $client = new Client(); $rate = $this->rate('200.00'); $team = new Team();
         $project = (new Project())->setName('Original')->setClient($client)->setRate($rate)->addTeam($team);
         $data = $this->data(); $data[$field] = $value;
         try {

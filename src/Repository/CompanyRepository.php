@@ -16,6 +16,12 @@ class CompanyRepository extends ServiceEntityRepository
         parent::__construct($registry, Company::class);
     }
 
+    // WorkTimeFlow has one company with the fixed ID 1.
+    public function findCurrent(): ?Company
+    {
+        return $this->find(1);
+    }
+
     //    /**
     //     * @return Company[] Returns an array of Company objects
     //     */

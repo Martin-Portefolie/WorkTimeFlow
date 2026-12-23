@@ -58,10 +58,32 @@ after saving. Invalid dates keep the editor open; Esc restores the saved display
 The estimate (`Est.`) follows deadline. It is edited as whole minutes, e.g. `150`,
 and displayed as `2h 30m` after saving; an empty value clears it. Hours notation
 such as `2h` is rejected, so stored minute precision is never rounded.
-A cell save changes only the submitted field, preserving relations, other estimates and
-status. An open Projects GUI row follows the saved
-name, priority, deadline or estimate unless that field has an unsaved edit (for the estimate:
-a moved hours slider). Select fields count as unsaved when their value differs from the
+The budget (`Budget`) follows the estimate and uses the GUI budget rule: a non-negative
+amount with up to 13 integer digits and 2 decimals, written with a decimal comma or dot,
+e.g. `1250,5`. No currency is converted.
+
+Estimate and budget are linked through the project rate by `ProjectEstimateCalculator`,
+shared by the GUI and the terminal:
+
+- Budget = hourly rate × minutes / 60, rounded half up to whole cents (5 hours at 200 = 1000.00).
+- Saving a budget sets the minutes to budget × 60 / hourly rate, rounded to the nearest whole
+  minute; the stored budget is then recalculated from those minutes (1200 at 200 = 6 hours).
+  The other cell in the terminal row and an open GUI row follow the saved pair.
+- An empty estimate or budget clears both.
+- A rate of 0 always gives a budget of 0.00; a positive budget is rejected. Without a rate
+  there is no budget; a positive budget is rejected because no time can be derived from it.
+- The Projects GUI sends `estimateSource` (`estimatedMinutes` or `estimatedBudget`) to say which
+  value the user edited last; selecting another rate keeps that value and recalculates the
+  other. A GUI save that changes neither estimate, budget nor rate keeps an older stored budget.
+- Changing the hourly value of a rate used by current (non-archived) projects requires
+  confirmation: the GUI asks before saving, and `rates:update` needs `--confirm`. After
+  confirmation their budgets are recalculated from their stored minutes. Archived projects
+  keep their budgets; the rate currency is never changed by this.
+
+A cell save changes only the submitted field (and, for estimate/budget, its linked counterpart),
+preserving relations and status. An open Projects GUI row follows the saved
+name, priority, deadline, estimate or budget unless that field has an unsaved edit (for the estimate:
+a moved hours slider; for the budget: a typed or calculated amount). Select fields count as unsaved when their value differs from the
 rendered selected option. The GUI priority label and overdue warning follow synchronized values.
 Used and Remaining in the terminal table are recalculated on the next `p.l`.
 All other project columns remain read-only for now; edit them through the Projects GUI.

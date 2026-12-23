@@ -3,11 +3,14 @@
 namespace App\Service\Admin;
 
 use App\Entity\Company;
+use App\Entity\Project;
 use App\Entity\Rate;
 use App\Repository\CompanyRepository;
+use App\Repository\ProjectRepository;
 use App\Repository\RateRepository;
 use App\Service\CurrencyCatalog;
 use App\Service\DecimalAmount;
+use App\Service\ProjectEstimateCalculator;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -25,12 +28,14 @@ final class CompanyAdminService
         private readonly string $projectDir,
         private readonly CurrencyCatalog $currencies,
         private readonly DecimalAmount $decimalAmount,
+        private readonly ProjectRepository $projects,
+        private readonly ProjectEstimateCalculator $estimateCalculator,
     ) {
     }
 
     public function getCompany(): ?Company
     {
-        return $this->companies->find(1);
+        return $this->companies->findCurrent();
     }
 
     public function updateCurrency(string $currency, ?string $region = null): Company
@@ -141,7 +146,7 @@ final class CompanyAdminService
         $this->entityManager->flush();
     }
 
-    public function updateRate(int $id, string $name, string $value, ?string $currency = null): Rate
+    public function updateRate(int $id, string $name, string $value, ?string $currency = null, bool $projectBudgetsConfirmed = false): Rate
     {
         $rate = $this->rates->find($id);
         if (!$rate || $rate->getCompany() !== $this->getCompany()) {
@@ -155,7 +160,21 @@ final class CompanyAdminService
             throw new \InvalidArgumentException('company.rates.currency_in_use');
         }
 
+        $valueChanged = bccomp($value, (string) $rate->getValue(), 2) !== 0;
+        $affectedProjects = $valueChanged ? $this->projects->findActiveByRate($rate) : [];
+        if ($affectedProjects !== [] && !$projectBudgetsConfirmed) {
+            throw new RateChangeNeedsConfirmation(count($affectedProjects));
+        }
+
+        // The stored minutes stay; budgets are calculated before anything changes, so an overflow saves nothing.
+        $recalculatedBudgets = array_map(
+            fn (Project $project) => $this->estimateCalculator->budgetForMinutes($project->getEstimatedMinutes(), $value),
+            $affectedProjects,
+        );
         $rate->setName($name)->setValue($value)->setCurrency($currency);
+        foreach ($affectedProjects as $index => $project) {
+            $project->setEstimatedBudget($recalculatedBudgets[$index]);
+        }
         $this->entityManager->flush();
 
         return $rate;
