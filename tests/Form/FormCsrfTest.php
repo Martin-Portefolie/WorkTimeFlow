@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Form;
 
+use App\Form\Profile\TodoDetailsType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Security\Csrf\CsrfToken;
 
 final class FormCsrfTest extends KernelTestCase
 {
@@ -30,10 +31,19 @@ final class FormCsrfTest extends KernelTestCase
         $requests->push($request);
 
         try {
-            $form = $container->get(FormFactoryInterface::class)->create(FormType::class);
+            // Symfony 8.2 applies the default token ID to autoconfigured application form types.
+            $form = $container->get(FormFactoryInterface::class)->create(TodoDetailsType::class);
             $token = $form->createView()->children['_token']->vars['value'];
-            $form->submit($includeToken ? ['_token' => $token] : []);
+            $data = ['description' => 'Check the project dashboard'];
+            if ($includeToken) {
+                $data['_token'] = $token;
+            }
+            $form->submit($data);
             self::assertSame($accepted, $form->isValid());
+            if (!$accepted) {
+                self::assertCount(1, $form->getErrors(true));
+                self::assertInstanceOf(CsrfToken::class, $form->getErrors()[0]->getCause());
+            }
         } finally {
             $requests->pop();
         }
