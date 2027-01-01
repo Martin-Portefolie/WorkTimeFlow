@@ -71,7 +71,9 @@
                 <span class="block font-medium">{{ todo.name }}</span>
                 <span class="block text-zinc-500">{{ ('project.todo_status.' ~ todo.status.value)|trans }} · {{ minutes // 60 }}h {{ minutes % 60 }}m · {{ todo.timelogs|length }} {{ 'project.logs'|trans }}</span>
             </summary>
-            <p class="my-2 text-zinc-500">{{ todo.dateStart|date('d/m/Y') }} – {{ todo.dateEnd|date('d/m/Y') }}</p>
+            {% if todo.dateStart and todo.dateEnd %}
+                <p class="my-2 text-zinc-500">{{ todo.dateStart|date('d/m/Y') }} – {{ todo.dateEnd|date('d/m/Y') }}</p>
+            {% endif %}
             <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {% for log in todo.timelogs %}<li class="space-y-1 py-2" data-testid="project-timelog">
                     <div>{{ log.date|date('d/m/Y H:i') }} · {{ log.totalMinutes // 60 }}h {{ log.totalMinutes % 60 }}m</div>

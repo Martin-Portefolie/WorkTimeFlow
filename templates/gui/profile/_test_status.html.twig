@@ -1,0 +1,16 @@
+{% set colors = {pending: 'bg-amber-500', review: 'bg-purple-400', completed: 'bg-emerald-500'} %}
+<section class="min-w-0 border border-zinc-300 bg-zinc-100 p-2 dark:border-zinc-800 dark:bg-zinc-950"
+         data-status="{{ status }}" data-testid="test-status-{{ status }}"
+         data-action="dragover->gui--project-board#over drop->gui--project-board#drop">
+    <h3 class="flex min-h-7 items-center gap-2 font-bold">
+        <span class="size-2.5 shrink-0 rounded-full {{ colors[status] }}"></span>{{ ('profile_workspace.columns.' ~ status)|trans }}
+        <span data-gui--project-board-target="columnCount" class="ml-auto rounded border bg-white px-1.5 text-xs dark:bg-black">0</span>
+    </h3>
+    <p class="my-2 text-xs text-zinc-600 dark:text-zinc-400">{{ ('profile_workspace.captions.' ~ status)|trans }}</p>
+    <div class="max-h-[60vh] space-y-2 overflow-y-auto">
+        {% for todo in todos %}
+            {% include 'gui/profile/_test_card.html.twig' %}
+        {% endfor %}
+        <p data-gui--project-board-target="empty" class="border border-dashed p-3 text-xs">{{ 'profile_workspace.no_todos'|trans }}</p>
+    </div>
+</section>

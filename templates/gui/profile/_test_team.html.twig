@@ -1,0 +1,28 @@
+<section hidden class="border border-zinc-300 p-3 dark:border-zinc-800" data-team-project="{{ team.projectId }}" data-testid="test-team-{{ rowKey }}">
+    <p data-project-label class="mb-1 break-words text-xs font-bold">{{ team.projectName }}</p>
+    <div class="flex items-center gap-2">
+        <h3 class="max-w-[35%] truncate text-xs font-bold" title="{{ team.name }}">{{ 'profile_workspace.team'|trans }} · {{ team.name }} ({{ team.members|length }})</h3>
+        <div class="flex min-w-0 flex-1 gap-1 overflow-x-auto py-1">
+            {% for person in team.members|filter(person => person.userId != app.user.id) %}
+                <button type="button" aria-controls="project-{{ team.projectId }}-member-{{ person.userId }}"
+                        aria-label="{{ person.username }}" title="{{ person.username }}" aria-pressed="false"
+                        data-action="click->gui--project-board#toggleMember" data-testid="avatar-{{ rowKey }}-{{ person.userId }}"
+                        class="h-7 w-7 shrink-0 rounded-full border text-xs font-semibold uppercase aria-pressed:ring-2 aria-pressed:ring-purple-500 aria-pressed:ring-inset {{ memberColors[person.color % (memberColors|length)] }}">
+                    {{ person.username|slice(0, 2) }}
+                </button>
+            {% endfor %}
+        </div>
+        <button type="button" data-action="click->gui--project-board#toggleTeam" aria-expanded="false"
+                aria-controls="members-{{ rowKey }}" class="shrink-0 text-xs text-purple-700 underline dark:text-purple-300">
+            <span data-expand>{{ 'profile_workspace.expand_team'|trans }}</span>
+            <span data-collapse hidden>{{ 'profile_workspace.collapse_team'|trans }}</span>
+        </button>
+    </div>
+    <div id="members-{{ rowKey }}" class="mt-1 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
+        {% for person in team.members %}
+            {% if person.alsoIn is null and person.userId != app.user.id %}
+                {% include 'gui/profile/_test_member.html.twig' %}
+            {% endif %}
+        {% endfor %}
+    </div>
+</section>

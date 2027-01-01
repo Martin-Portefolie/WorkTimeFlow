@@ -1,0 +1,75 @@
+{% set firstName = app.user.username|trim|split(' ')|first %}
+{% set dates = days|keys %}
+{% set border = 'border border-zinc-300 dark:border-zinc-800' %}
+{% set muted = 'text-zinc-600 dark:text-zinc-400' %}
+{% set folder = 'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' %}
+<header class="mb-6">
+    <div class="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest {{ muted }}">
+        <span class="size-1.5 bg-emerald-500"></span>{{ 'profile_workspace.overview'|trans }}
+    </div>
+    <h1 class="break-words text-2xl font-bold leading-tight tracking-tight sm:text-[32px]" data-testid="profile-greeting">
+        {{ 'profile_workspace.title'|trans({'%name%': firstName}) }}
+    </h1>
+    <p class="mt-2 {{ muted }}">{{ 'profile_workspace.description'|trans }}</p>
+</header>
+
+<div class="{{ border }} mb-3 flex flex-wrap items-center gap-2 bg-zinc-100 p-4 dark:bg-zinc-950">
+    <svg aria-hidden="true" class="size-5 text-purple-700 dark:text-purple-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>
+    </svg>
+    <strong>{{ 'profile_workspace.current_week'|trans({'%week%': week, '%year%': year}) }}</strong>
+    <span class="{{ muted }}" lang="{{ app.request.locale }}">·
+        <time datetime="{{ dates|first }}" data-gui--profile-gui-target="weekDate">{{ dates|first|date('d/m') }}</time> –
+        <time datetime="{{ dates|last }}" data-gui--profile-gui-target="weekDate">{{ dates|last|date('d/m') }}</time>
+    </span>
+</div>
+
+{% set metrics = {
+    projects: {icon: folder, value: projects|length},
+    active_todos: {icon: sections.kanban, value: board['in progress']|length},
+    this_week: {icon: sections.time, value: '%d:%02d'|format(weeklyMinutes // 60, weeklyMinutes % 60)}
+} %}
+<div class="grid gap-3 sm:grid-cols-3">
+    {% for metric, details in metrics %}
+        <section class="{{ border }} p-4">
+            <span class="mb-3 grid size-9 place-items-center rounded bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
+                <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="{{ details.icon }}"/>
+                </svg>
+            </span>
+            <h2 class="font-bold {{ muted }}">{{ ('profile_workspace.' ~ metric)|trans }}</h2>
+            <p class="mt-2 text-3xl font-bold" data-testid="profile-metric-{{ metric }}"
+               {% if metric == 'this_week' %}data-gui--profile-gui-target="weeklyTotal"{% endif %}
+               {% if metric == 'active_todos' %}data-gui--profile-gui-target="activeCount"{% endif %}>{{ details.value }}</p>
+        </section>
+    {% endfor %}
+</div>
+
+<div class="mt-5 flex flex-wrap gap-2">
+    <button type="button" aria-controls="profile-kanban" data-action="gui--profile-gui#select"
+            value="" data-testid="profile-dashboard-kanban" class="min-h-9 rounded bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">
+        {{ 'profile_workspace.open_kanban'|trans }} <span aria-hidden="true">→</span>
+    </button>
+    <button type="button" aria-controls="profile-time" data-action="gui--profile-gui#select" data-current-week
+            data-testid="profile-dashboard-time" class="{{ border }} min-h-9 rounded px-3 py-2 text-xs font-bold hover:border-emerald-500">
+        {{ 'profile_workspace.open_week'|trans }} <span aria-hidden="true">→</span>
+    </button>
+</div>
+
+<section class="{{ border }} mt-4">
+    <h2 class="bg-zinc-100 p-4 text-xl font-bold dark:bg-zinc-950">{{ 'profile_workspace.my_projects'|trans }}</h2>
+    {% for project in projects %}
+        <div class="flex flex-wrap items-center gap-2 border-t border-zinc-300 p-3 dark:border-zinc-800">
+            <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="{{ folder }}"/></svg>
+            <button type="button" data-testid="profile-dashboard-project-{{ project.id }}" aria-controls="profile-kanban"
+                    data-action="gui--profile-gui#select" value="{{ project.id }}"
+                    class="min-h-9 break-words text-left font-bold text-purple-700 hover:underline dark:text-purple-300">
+                {{ project.name }} <span aria-hidden="true">↗</span>
+            </button>
+            <span class="break-words text-xs {{ muted }}">{{ project.client.name }} · {{ teamNamesByProject[project.id]|join(' + ') }}</span>
+        </div>
+    {% else %}
+        <p class="p-3 {{ muted }}">{{ 'profile_workspace.no_projects'|trans }}</p>
+    {% endfor %}
+</section>
+<footer class="mt-6 border-t border-zinc-300 py-4 text-xs dark:border-zinc-800 {{ muted }}">WorkTimeFlow · {{ 'profile_workspace.my_workspace'|trans }}</footer>

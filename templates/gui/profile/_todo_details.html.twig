@@ -1,0 +1,14 @@
+<article data-testid="todo-details-content" class="space-y-4 p-5">
+    <div>
+        <p class="text-xs text-zinc-600 dark:text-zinc-400">{{ todo.project.client.name }} / {{ todo.project.name }}</p>
+        <h3 class="mt-1 break-words text-xl font-bold"><span class="text-purple-700 dark:text-purple-300">#{{ todo.id }}</span> {{ todo.name }}</h3>
+    </div>
+    {{ form_start(form, {attr: {
+        class: 'space-y-4', 'data-turbo': 'false', 'data-testid': 'todo-details-form',
+        'data-action': 'input->gui--todo-details#changed change->gui--todo-details#changed dropzone:change->gui--todo-details#changed submit->gui--todo-details#preventUpload'
+    }}) }}
+        <p class="text-amber-700 dark:text-amber-300">{{ 'todo_details.preview'|trans }}</p>
+        {{ form_row(form.description, {attr: {'data-image-url': ''}}) }}
+        {{ form_row(form.attachments) }}
+    {{ form_end(form) }}
+</article>

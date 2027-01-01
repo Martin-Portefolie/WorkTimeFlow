@@ -1,0 +1,8 @@
+{% set fieldId = 'project-' ~ team.projectId ~ '-member-' ~ person.userId %}
+<section hidden data-member id="{{ fieldId }}" data-testid="{{ fieldId }}" data-status="team"
+         class="min-w-0 border-l-4 px-3 py-2 {{ memberColors[person.color % (memberColors|length)] }}">
+    <h4 class="break-words text-xs font-bold">{{ person.username }}</h4>
+    <div class="mt-1 max-h-52 space-y-1 overflow-y-auto">
+        <p data-gui--project-board-target="empty" class="text-xs text-zinc-600 dark:text-zinc-400">{{ 'profile_workspace.no_todos'|trans }}</p>
+    </div>
+</section>

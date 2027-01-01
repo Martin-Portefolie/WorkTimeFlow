@@ -1,0 +1,37 @@
+{% block rich_text_editor_widget %}
+    <div data-controller="rich-text" class="rich-text border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-black"
+         data-rich-text-image-error="{{ 'editor.invalid_image'|trans }}"
+         data-rich-text-link="{{ 'editor.link_prompt'|trans }}" data-rich-text-invalid="{{ 'editor.invalid_link'|trans }}">
+        {% set attr = attr|merge({'data-rich-text-target': 'input', rows: 10, class: 'w-full p-3'}) %}
+        {{ block('textarea_widget') }}
+        {% if not disabled %}
+            <div hidden data-rich-text-target="toolbar" role="group" aria-label="{{ 'editor.format'|trans }}"
+                 class="flex flex-wrap items-center gap-1 border-b border-zinc-300 bg-zinc-100 p-2 dark:border-zinc-700 dark:bg-zinc-900">
+                {% for command, symbol in {bold:'B', italic:'I', underline:'U', heading:'H2', bulletList:'• ≡', orderedList:'1. ≡', link:'↗', code:'<>', codeBlock:'{ }', undo:'↶', redo:'↷'} %}
+                    {% set title = ('editor.' ~ command)|trans %}
+                    <button type="button" title="{{ title }}" aria-label="{{ title }}" data-command="{{ command }}"
+                            data-testid="{{ id }}-{{ command }}" data-action="rich-text#format"
+                            class="min-h-9 min-w-9 rounded px-2 font-bold hover:bg-zinc-200 aria-pressed:bg-purple-200 aria-pressed:text-purple-950 dark:hover:bg-zinc-700 {{ command == 'italic' ? 'italic' : (command == 'underline' ? 'underline' : '') }}">
+                        {{ symbol }}
+                    </button>
+                {% endfor %}
+                {% if attr['data-image-url'] is defined %}
+                    <button type="button" class="min-h-9 rounded px-2 text-xs font-bold hover:bg-zinc-200 dark:hover:bg-zinc-700"
+                            data-testid="{{ id }}-image" data-action="rich-text#chooseImage">{{ 'editor.image'|trans }}</button>
+                    <input type="file" hidden accept="image/png,image/jpeg" aria-label="{{ 'editor.image'|trans }}"
+                           data-rich-text-target="image" data-action="change->rich-text#insertImage">
+                {% endif %}
+                <label for="{{ id }}-language" class="sr-only">{{ 'editor.language'|trans }}</label>
+                <select id="{{ id }}-language" data-rich-text-target="language" data-action="change->rich-text#language"
+                        class="h-9 rounded border border-zinc-400 bg-white px-2 text-xs dark:bg-zinc-900">
+                    <option value="">{{ 'editor.plain'|trans }}</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="markup">HTML / XML</option>
+                    <option value="css">CSS</option>
+                </select>
+            </div>
+        {% endif %}
+        <div data-rich-text-target="surface" data-testid="{{ id }}-editor"></div>
+        <p data-rich-text-target="error" role="alert" class="px-3 text-red-600 empty:hidden dark:text-red-400"></p>
+    </div>
+{% endblock %}

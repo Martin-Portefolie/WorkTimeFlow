@@ -1,0 +1,103 @@
+{% set memberColors = [
+    'border-emerald-500 bg-emerald-50 dark:bg-emerald-950',
+    'border-sky-500 bg-sky-50 dark:bg-sky-950',
+    'border-violet-500 bg-violet-50 dark:bg-violet-950',
+    'border-amber-500 bg-amber-50 dark:bg-amber-950',
+    'border-rose-500 bg-rose-50 dark:bg-rose-950',
+    'border-cyan-500 bg-cyan-50 dark:bg-cyan-950'
+] %}
+<header class="mb-6">
+    <div class="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-400">
+        <span class="size-1.5 bg-emerald-500"></span>{{ 'profile_workspace.tasks'|trans }}
+    </div>
+    <h1 class="text-2xl font-bold leading-tight tracking-tight sm:text-[32px]">{{ 'profile_workspace.kanban'|trans }}</h1>
+    <p class="mt-2 text-zinc-600 dark:text-zinc-400">{{ 'profile_workspace.board_description'|trans }}</p>
+</header>
+{% if projects is empty %}
+    <p class="mt-4">{{ 'profile_workspace.no_projects'|trans }}</p>
+{% else %}
+    {% set projectOptions %}
+        {% for project in projects %}
+            <option value="{{ project.id }}">{{ project.client.name }} / {{ project.name }} / {{ teamNamesByProject[project.id]|join(', ') }}</option>
+        {% endfor %}
+    {% endset %}
+    <div data-controller="gui--project-board gui--todo-details" data-state-url="{{ path('profile_todo_state') }}"
+         data-unassigned="{{ 'profile_workspace.unassigned'|trans }}" class="space-y-2">
+        <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 border border-zinc-300 p-3 dark:border-zinc-800">
+            <label for="test-project" class="col-span-2 text-xs font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-400">{{ 'profile_workspace.active_project'|trans }}</label>
+            <select id="test-project" data-testid="test-project" data-gui--project-board-target="project" data-gui--profile-gui-target="project"
+                    data-action="change->gui--project-board#selectProject"
+                    aria-controls="test-board" class="h-9 min-w-0 w-full border border-zinc-300 bg-white p-2 dark:border-zinc-700 dark:bg-black">
+                <option value="">{{ 'profile_workspace.all_projects'|trans }}</option>
+                {{ projectOptions }}
+            </select>
+            <button type="button" data-testid="test-new-todo"
+                    data-action="click->gui--project-board#openForm" aria-haspopup="dialog"
+                    class="h-9 rounded bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">
+                + {{ 'profile_workspace.new_todo'|trans }}
+            </button>
+        </div>
+        <p data-created role="status" data-success="{{ 'profile_workspace.created'|trans }}" class="text-sm text-emerald-700 empty:hidden dark:text-emerald-400"></p>
+        <dialog data-gui--project-board-target="dialog" aria-labelledby="create-todo-title" data-testid="new-todo-dialog"
+                data-action="cancel->gui--project-board#cancelCreate"
+                class="m-auto w-full max-w-lg border border-zinc-300 bg-white p-4 text-zinc-900 backdrop:bg-black/50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
+            <div class="mb-3 flex items-center justify-between">
+                <h2 class="font-bold" id="create-todo-title">{{ 'profile_workspace.new_todo'|trans }}</h2>
+                <button class="px-2 text-xl" aria-label="{{ 'profile_workspace.close'|trans }}" type="button" data-action="click->gui--project-board#cancelCreate">×</button>
+            </div>
+            <label for="new-todo-project">{{ 'profile_workspace.project_choice'|trans }}</label>
+            <select id="new-todo-project" name="projectId" required form="board-create-todo"
+                    data-gui--project-board-target="creationProject" data-testid="new-todo-project"
+                    class="mb-4 mt-1 w-full border border-zinc-300 bg-white p-2 dark:border-zinc-700 dark:bg-black">
+                <option value="">{{ 'profile_workspace.choose_project'|trans }}</option>
+                {{ projectOptions }}
+            </select>
+            <p data-create-error data-error="{{ 'profile_workspace.create_failed'|trans }}" role="alert" class="mb-2 text-sm text-red-600 empty:hidden"></p>
+            <template>{% include 'gui/profile/_new_todo.html.twig' with {form: newTodoForm} only %}</template>
+            <div data-create-fields></div>
+        </dialog>
+        <dialog data-gui--todo-details-target="dialog" data-testid="todo-details-dialog"
+                data-action="cancel->gui--todo-details#close" aria-labelledby="todo-details-heading"
+                class="m-auto max-h-[90dvh] w-[94vw] max-w-4xl rounded-lg border border-zinc-300 bg-white font-mono text-sm text-zinc-900 backdrop:bg-black/50 dark:border-zinc-700 dark:bg-black dark:text-zinc-100">
+            <header class="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-300 bg-zinc-100 px-5 py-3 dark:border-zinc-700 dark:bg-zinc-900">
+                <h2 id="todo-details-heading" class="font-bold">{{ 'todo_details.title'|trans }}</h2>
+                <button type="button" class="size-9 text-xl" data-testid="todo-details-close" autofocus
+                        data-action="gui--todo-details#close" aria-label="{{ 'profile_workspace.close'|trans }}">×</button>
+            </header>
+            <p data-gui--todo-details-target="feedback" data-error="{{ 'todo_details.error'|trans }}"
+               data-loading="{{ 'todo_details.loading'|trans }}" data-discard="{{ 'todo_details.discard'|trans }}"
+               class="mx-5 my-3 empty:hidden data-[state=error]:text-red-600 data-[state=success]:text-emerald-600" role="status"></p>
+            <div data-gui--todo-details-target="content"></div>
+        </dialog>
+        <section hidden id="test-board" data-testid="test-board" data-gui--project-board-target="board"
+                 class="space-y-3 data-filtered:[&_[data-project-label]]:hidden">
+            <h2 class="sr-only">{{ 'profile_workspace.project_todos'|trans }}</h2>
+            <p role="status" data-gui--project-board-target="message" data-backlog-error="{{ 'profile_workspace.backlog_time'|trans }}"
+               data-invalid-move="{{ 'profile_workspace.invalid_move'|trans }}"
+               data-taken-error="{{ 'profile_workspace.already_taken'|trans }}"
+               data-error="{{ 'profile_workspace.move_failed'|trans }}"
+               class="sticky top-0 bg-white text-red-700 dark:bg-black dark:text-red-400"></p>
+            <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ 'profile_workspace.board_hint'|trans }}</p>
+            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" data-testid="profile-kanban-columns">
+                {% include 'gui/profile/_test_summary.html.twig' %}
+                {% include 'gui/profile/_test_status.html.twig' with {status: 'pending', todos: board.pending} %}
+                {% include 'gui/profile/_mine.html.twig' %}
+                {% include 'gui/profile/_test_status.html.twig' with {status: 'review', todos: board.review} %}
+                {% include 'gui/profile/_test_status.html.twig' with {status: 'completed', todos: board.completed} %}
+            </div>
+            <h2 class="pt-3 font-bold">{{ 'profile_workspace.team_fields'|trans }}</h2>
+            <p class="text-xs text-zinc-600 dark:text-zinc-400">{{ 'profile_workspace.team_locked'|trans }}</p>
+            {% for rowKey, team in teamRows %}
+                {% include 'gui/profile/_test_team.html.twig' %}
+            {% endfor %}
+            {# Keep cards visible if the previous owner has left the project. #}
+            <section hidden data-unplaced class="mt-3 space-y-2 border border-amber-400 p-2">
+                <h3>{{ 'profile_workspace.former_member'|trans }}</h3>
+                {% for todo in board['in progress']|merge(board.team) %}
+                    {% include 'gui/profile/_test_card.html.twig' with {status: todo.boardColumn(app.user)} %}
+                {% endfor %}
+                <p data-gui--project-board-target="empty"></p>
+            </section>
+        </section>
+    </div>
+{% endif %}

@@ -1,0 +1,21 @@
+<details open class="group min-w-0 border border-zinc-300 bg-zinc-100 p-2 dark:border-zinc-800 dark:bg-zinc-950"
+         data-status="backlog" data-testid="test-status-backlog"
+         data-action="dragover->gui--project-board#over drop->gui--project-board#drop">
+    <summary class="cursor-pointer list-none" data-testid="test-backlog-toggle">
+        <span class="flex min-h-7 items-center gap-2 font-bold">
+            <span class="size-2.5 rounded-full bg-zinc-400"></span>{{ 'project.todo_status.backlog'|trans }}
+            <span data-gui--project-board-target="columnCount" class="ml-auto rounded border bg-white px-1.5 text-xs dark:bg-black">0</span>
+        </span>
+        <span class="my-2 flex flex-wrap justify-between gap-1 text-xs text-zinc-600 dark:text-zinc-400">
+            {{ 'profile_workspace.captions.backlog'|trans }}
+            <span class="underline group-open:hidden">{{ 'profile_workspace.show_all'|trans }}</span>
+            <span class="hidden underline group-open:inline">{{ 'profile_workspace.hide_all'|trans }}</span>
+        </span>
+    </summary>
+    <div data-gui--project-board-target="backlog" class="max-h-[60vh] space-y-2 overflow-y-auto">
+        {% for todo in board.backlog %}
+            {% include 'gui/profile/_test_card.html.twig' with {status: 'backlog'} %}
+        {% endfor %}
+        <p data-gui--project-board-target="empty" class="border border-dashed p-3 text-xs">{{ 'profile_workspace.no_todos'|trans }}</p>
+    </div>
+</details>

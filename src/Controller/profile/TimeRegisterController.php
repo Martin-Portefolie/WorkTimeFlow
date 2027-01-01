@@ -9,7 +9,7 @@ use App\Service\DateService;
 use App\Service\UserProjectService;
 use App\Repository\TimelogRepository;
 use App\Repository\TodoRepository;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\TimelogWriter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,19 +18,17 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class TimeRegisterController extends AbstractController
 {
-    private $entityManager;
     private $dateService;
     private UserProjectService $userProjectService;
 
     public function __construct(
-        EntityManagerInterface $entityManager,
+        private readonly TimelogWriter $writer,
         DateService $dateService,
         UserProjectService $userProjectService,
         private readonly TimelogRepository $timelogRepository,
         private readonly TodoRepository $todoRepository,
     )
     {
-        $this->entityManager = $entityManager;
         $this->dateService = $dateService;
         $this->userProjectService = $userProjectService;
     }
@@ -53,7 +51,7 @@ class TimeRegisterController extends AbstractController
             return $this->json(['error' => 'User not logged in'], 403);
         }
 
-        $todos = $this->todoRepository->findAccessibleToUser($user);
+        $todos = $this->todoRepository->findForTimeRegistration($user);
 
 
         $timelogs = $this->timelogRepository->findTimelogsByUserAndWeek($user, $week, $year);
@@ -146,12 +144,13 @@ class TimeRegisterController extends AbstractController
             $timelog = new Timelog();
             $timelog->setTodo($todo);
             $timelog->setUser($user);
-            $timelog->setDate($day);
-            $this->entityManager->persist($timelog);
         }
 
-        $timelog->setHoursAndMinutes((int) $hours, (int) $minutes);
-        $this->entityManager->flush();
+        try {
+            $this->writer->save($timelog, $hours * 60 + $minutes, $day, $timelog->getDescription());
+        } catch (\InvalidArgumentException $exception) {
+            return $this->json(['error' => $exception->getMessage()], JsonResponse::HTTP_CONFLICT);
+        }
 
         return new JsonResponse([
             'status' => 'success',

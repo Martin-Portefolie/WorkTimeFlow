@@ -57,6 +57,25 @@ class TimelogRepository extends ServiceEntityRepository
         return $queryBuilder->getQuery()->getResult();
     }
 
+    /** @return array<int, int> Personal minutes per Todo, across all weeks. */
+    public function minutesByTodo(User $user, array $todos): array
+    {
+        if (!$todos) {
+            return [];
+        }
+
+        $totals = $this->createQueryBuilder('log')
+            ->select('IDENTITY(log.todo) AS todoId, SUM(log.totalMinutes) AS minutes')
+            ->where('log.user = :user AND log.todo IN (:todos)')
+            ->setParameter('user', $user)
+            ->setParameter('todos', $todos)
+            ->groupBy('log.todo')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map('intval', array_column($totals, 'minutes', 'todoId'));
+    }
+
     /** @return Timelog[] */
     public function findForUserTodoOnDate(User $user, Todo $todo, \DateTimeInterface $date): array
     {
@@ -103,6 +122,7 @@ class TimelogRepository extends ServiceEntityRepository
         $endOfWeek->modify('+6 days')->setTime(23, 59, 59);
 
         return $this->createQueryBuilder('timelog')
+            ->addSelect('todo', 'project')
             ->join('timelog.todo', 'todo')
             ->join('todo.project', 'project')
             ->join('project.teams', 'team')

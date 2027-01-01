@@ -1,0 +1,13 @@
+<nav class="order-last flex w-full gap-1 overflow-x-auto py-1 text-xs sm:text-sm lg:order-none lg:w-auto" aria-label="{{ 'profile_workspace.workspace'|trans }}">
+    {% for section, iconPath in sections %}
+        <button type="button" data-testid="profile-nav-{{ section }}" aria-controls="profile-{{ section }}"
+                data-gui--profile-gui-target="item" data-action="gui--profile-terminal#revealPanel gui--profile-gui#select"
+                {% if loop.first %}aria-current="page"{% endif %}
+                class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded font-bold border border-transparent px-1.5 py-2 sm:px-3 text-zinc-600 hover:border-zinc-300 aria-[current=page]:border-emerald-500 aria-[current=page]:bg-emerald-500/10 aria-[current=page]:text-emerald-700 dark:text-zinc-400 dark:hover:border-zinc-700 dark:aria-[current=page]:text-emerald-400">
+            <svg aria-hidden="true" class="hidden size-4 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+                <path d="{{ iconPath }}"/>
+            </svg>
+            {{ ('profile_workspace.' ~ section)|trans }}
+        </button>
+    {% endfor %}
+</nav>

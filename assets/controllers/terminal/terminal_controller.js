@@ -73,6 +73,8 @@ export default class extends Controller {
         this.history = new HistoryStore(`wtf:terminal:history:${this.userId}:${scope}`, 50);
         this.historyIndex = null; // null => not navigating
 
+        // The profile terminal supports local controls before command execution is available.
+        if (!this.runUrlValue) return;
         this.onExternalRun = this.externalRun.bind(this);
 
         document.addEventListener(
@@ -99,6 +101,7 @@ export default class extends Controller {
     /* ========== Submit (supports "cmd1; cmd2" etc.) ========== */
   async submit(event) {
         event?.preventDefault();
+        if (!this.runUrlValue) return;
               // Don't trim yet; blank lines are meaningful during wizard (Enter = null)
                   const raw = (this.inputTarget.value || '');
                   const isAwait = this.awaiting === true;
@@ -292,7 +295,7 @@ export default class extends Controller {
         }
 
         // --- Command palette: ⌘/Ctrl + \ ---
-        if (isCommandKey && !isShift && !isAlt && key === '\\') {
+        if (this.hasPaletteTarget && isCommandKey && !isShift && !isAlt && key === '\\') {
             event.preventDefault();
             this.openPalette();
             return;

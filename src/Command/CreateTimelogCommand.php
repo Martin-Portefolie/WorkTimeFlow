@@ -5,7 +5,7 @@ namespace App\Command;
 use App\Entity\Timelog;
 use App\Repository\TodoRepository;
 use App\Repository\UserRepository;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\TimelogWriter;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -19,14 +19,12 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 )]
 class CreateTimelogCommand extends Command
 {
-    private EntityManagerInterface $entityManager;
     private UserRepository $userRepository;
     private TodoRepository $todoRepository;
 
-    public function __construct(EntityManagerInterface $entityManager, UserRepository $userRepository, TodoRepository $todoRepository)
+    public function __construct(private readonly TimelogWriter $writer, UserRepository $userRepository, TodoRepository $todoRepository)
     {
         parent::__construct();
-        $this->entityManager = $entityManager;
         $this->userRepository = $userRepository;
         $this->todoRepository = $todoRepository;
     }
@@ -87,12 +85,12 @@ class CreateTimelogCommand extends Command
         $timelog = new Timelog();
         $timelog->setUser($user);
         $timelog->setTodo($todo);
-        $timelog->setTotalMinutes($hours * 60 + $minutes);
-        $timelog->setDate($date);
-        $timelog->setDescription($description);
-
-        $this->entityManager->persist($timelog);
-        $this->entityManager->flush();
+        try {
+            $this->writer->save($timelog, $hours * 60 + $minutes, $date, $description);
+        } catch (\InvalidArgumentException $exception) {
+            $io->error($exception->getMessage());
+            return Command::FAILURE;
+        }
 
         $io->success("Time logged for user '{$username}' on todo '{$todo->getName()}'. Description: {$description}");
 

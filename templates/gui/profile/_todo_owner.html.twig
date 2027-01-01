@@ -1,0 +1,6 @@
+<p class="mt-1 text-xs text-purple-800 dark:text-purple-300">
+    <span data-owner>{{ todo.assignee ? todo.assignee.username : 'profile_workspace.unassigned'|trans }}</span>
+    <span data-paused {% if todo.status.value != 'paused' %}hidden{% endif %} class="text-amber-700 dark:text-amber-400">{{ 'project.todo_status.paused'|trans }}</span>
+    <span data-reviewing {% if todo.status.value != 'reviewing' %}hidden{% endif %} class="block font-semibold">{{ 'project.todo_status.reviewing'|trans }}</span>
+    <span data-preparing {% if todo.status.value != 'preparing' %}hidden{% endif %} class="block font-semibold">{{ 'project.todo_status.preparing'|trans }}</span>
+</p>

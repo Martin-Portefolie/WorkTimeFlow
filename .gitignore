@@ -30,3 +30,7 @@ __pycache__/
 /public/uploads/company/
 /assets/vendor/
 ###< symfony/asset-mapper ###
+
+# Local process crash dumps can contain application secrets.
+/core
+/core.[0-9]*

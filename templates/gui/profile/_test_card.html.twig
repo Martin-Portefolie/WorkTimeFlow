@@ -1,0 +1,36 @@
+{% set destinations = todo.availableMoves(app.user) %}
+{% set locked = todo.isWorkedOnByAnother(app.user) %}
+<article draggable="{{ locked ? 'false' : 'true' }}" data-state="{{ todo.status.value }}" data-owner-id="{{ todo.assignee ? todo.assignee.id : '' }}" data-todo-id="{{ todo.id }}" data-project-id="{{ todo.project.id }}"
+         data-testid="test-todo-{{ todo.id }}" data-gui--project-board-target="card"
+         data-action="dragstart->gui--project-board#start dragend->gui--project-board#end"
+         data-url="{{ path('update_todo_status', {id: todo.id}) }}" data-token="{{ csrf_token('todo_status_' ~ todo.id) }}"
+         class="min-w-0 cursor-grab [overflow-wrap:anywhere] hover:border-emerald-500 border border-zinc-300 bg-white p-2 dark:border-zinc-800 dark:bg-black [&[draggable=false]]:cursor-default">
+    {% include 'gui/profile/_todo_id.html.twig' with {placement: 'board'} %}
+    <p data-project-label class="mb-1 text-xs text-zinc-600 dark:text-zinc-400">{{ todo.project.client.name }} / {{ todo.project.name }}</p>
+    <h4 class="text-sm font-bold leading-5">
+        <button type="button" class="min-h-9 w-full text-left text-purple-800 hover:underline dark:text-purple-300"
+                data-testid="todo-details-{{ todo.id }}" aria-haspopup="dialog"
+                data-action="gui--todo-details#open" data-url="{{ path('profile_todo_details', {id: todo.id}) }}">
+            {{ todo.name }}
+        </button>
+    </h4>
+    {% include 'gui/profile/_todo_owner.html.twig' %}
+    <button type="button" data-claim data-action="click->gui--project-board#claim"
+            {% if 'in progress' not in destinations %}hidden{% endif %}
+            class="mt-2 min-h-9 w-full rounded border border-emerald-500 px-2 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950">{{ 'profile_workspace.claim'|trans }}</button>
+    {% set minutes = minutesByTodo[todo.id]|default(0) %}
+    <p data-time {% if status == 'backlog' %}hidden{% endif %} class="my-2 text-xs text-zinc-600 dark:text-zinc-400">{{ 'profile_workspace.my_time'|trans }} {{ minutes // 60 }}h {{ minutes % 60 }}m</p>
+    <a data-log-time {% if status != 'in progress' or not todo.assignee or todo.assignee.id != app.user.id %}hidden{% endif %}
+       href="{{ path('app_time_register') }}#time-todo-{{ todo.id }}" class="text-xs text-emerald-700 underline dark:text-emerald-400">
+        {{ 'profile_workspace.log_time'|trans }}
+    </a>
+    <label class="sr-only" for="move-todo-{{ todo.id }}">{{ 'profile_workspace.move'|trans }} {{ todo.name }}</label>
+    <select data-move {% if locked %}disabled{% endif %} id="move-todo-{{ todo.id }}" data-action="change->gui--project-board#change"
+            class="mt-2 min-h-9 w-full cursor-pointer border border-zinc-300 bg-white p-1 text-xs dark:border-zinc-700 dark:bg-black">
+        {% for option in board|keys %}
+            <option value="{{ option }}" {% if option not in destinations %}disabled{% endif %} {% if option == 'team' %}hidden{% endif %} {% if option == status %}selected{% endif %}>
+                {{ option == 'in progress' ? app.user.username : ('profile_workspace.columns.' ~ option)|trans }}
+            </option>
+        {% endfor %}
+    </select>
+</article>

@@ -109,3 +109,39 @@ body {
         @apply border-red-500/20 bg-red-500/5 text-red-700 dark:text-red-400;
     }
 }
+
+@layer components {
+    @media (prefers-reduced-motion: no-preference) {
+        #profile-terminal:not([hidden]):not(.terminal-fullscreen) {
+            animation: profile-terminal-in 220ms ease-out;
+        }
+    }
+
+    @keyframes profile-terminal-in {
+        from { transform: translateX(-100%); }
+        to { transform: translateX(0); }
+    }
+}
+
+.rich-text .ProseMirror {
+    min-height: 12rem;
+    padding: 1rem;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    &:focus { outline: 2px solid #a78bfa; outline-offset: -2px; }
+    & h2 { font-size: 1.35rem; font-weight: bold; }
+    & h3 { font-size: 1.15rem; font-weight: bold; }
+    & ul { list-style: disc; padding-left: 1.75rem; }
+    & ol { list-style: decimal; padding-left: 1.75rem; }
+    & a { text-decoration: underline; }
+    & blockquote { border-left: 3px solid #a78bfa; padding-left: 1rem; }
+    & code { background: #8882; border-radius: .2rem; }
+    & pre { margin-block: .6rem; padding: 1rem; border-radius: .3rem; background: #18181b; color: #fafafa; overflow-x: auto; white-space: pre; }
+    & pre code { background: transparent; }
+    & .keyword, & .tag { color: #d8b4fe; }
+    & .string, & .selector { color: #86efac; }
+    & .function, & .number, & .property { color: #93c5fd; }
+    & .comment { color: #a1a1aa; }
+    & img { max-height: 28rem; max-width: 100%; margin-block: .5rem; }
+    & .ProseMirror-selectednode { outline: 2px solid #a78bfa; }
+}

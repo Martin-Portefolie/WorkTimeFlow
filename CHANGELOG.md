@@ -16,6 +16,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep pending terminal cell saves intact when Escape is pressed or another cell is clicked before the response arrives.
 
 ### Added
+- Open a Todo from Kanban to preview a reusable Tiptap editor with a Symfony HTML Sanitizer policy, Prism code highlighting, pasted screenshots and UX Dropzone file selection. Drafts remain in the dialog until closed.
+- Document registered bundle and dependency licenses, frontend packages and open source release checks in [the license review](docs/dependency-licenses.md).
+- Open Kanban with all accessible projects and one shared personal column. Filter by project or choose a project when creating a Todo.
+- Show five responsive Kanban columns with project counts, the user's active tasks in the middle and teammates below. Claim available tasks directly from their cards.
+- Personalize the profile dashboard with a greeting, current week, accessible projects, active Todo count and personal hours. Jump directly to a project board or the current timesheet.
+- Navigate profile time registration by date or week and reopen the selected week on reload. Dashboard totals stay on the current week.
+- Switch between dashboard, Kanban, weekly time and account panels from the profile top bar without reloading. The terminal slides in at full width above the active panel with a bottom-right fullscreen control, keeps its draft across panel changes and shows the keyboard shortcut for macOS (⌘ + .) or Windows and Linux (Ctrl + .) with one keycap per key.
+- Combine My projects and Todos in the Kanban board with one dropdown showing the client, project and user's teams. Selecting a project opens its Todo board.
+- Display each Todo reference in a compact badge that expands for longer numbers.
+- Show active development and review in My log time and Team log time. Require a claim before moving Pending to Review and another claim before Done.
+- Group the Kanban board by team and member. Members can take multiple Todos, including incoming Backlog work, and log time later.
+- Compact the Kanban board with member initials, expandable team rows and a New Todo dialog next to the project selector.
+- Create unassigned Backlog Todos from the profile board with project access and date validation. Update the board and dashboard count without a page reload.
+- Allow Backlog and You to collapse independently while showing their Todo counts for the selected project.
+- Show the signed-in user's active Kanban Todos in Time registration, including work with zero minutes. Keep personal time visible after handoff.
+- Claim active Todos on the shared project board. Show the owner across team members' views and prevent concurrent claims. Backlog excludes time entries and assigned work accepts only the owner's time.
+- Show personal time per Todo and save status changes by drag and drop or keyboard. The existing status form now accepts In Progress and checks CSRF tokens.
+- Add a profile terminal at `/{_locale}/profile/` with local focus, Escape and fullscreen controls.
 - Edit the project budget estimate in the terminal table (`p.l`) through the Projects GUI endpoint and shared `ProjectAdminService` validation. A decimal comma or dot with at most 2 decimals is accepted without currency conversion. An open GUI row follows the save unless its budget field has an unsaved change.
 - Link project time estimate, budget and rate in both directions for the Projects GUI and terminal table: budget = hourly rate × minutes / 60 rounded to whole cents, and an edited budget sets the time to the nearest whole minute before the budget is recalculated from it (5 h at 200 = 1000; 1200 = 6 h). A rate of 0 gives budget 0, and a positive budget without a usable rate is rejected. The GUI updates the counterpart field immediately and respects the value edited last when another rate is selected.
 - Changing the hourly value of a rate used by current projects now asks for confirmation in the Rates panel (and requires `--confirm` for `rates:update`) and then recalculates those projects' budgets from their stored minutes. The server enforces the confirmation; archived projects and rate currencies are not changed.
