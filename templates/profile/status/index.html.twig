@@ -92,18 +92,18 @@
                                     <span class="font-medium text-indigo-600">Projekt:</span> {{ todo.project_name }}
                                 </p>
                                 <form action="{{ path('update_todo_status', { 'id': todo.id }) }}" method="POST" class="mt-3">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('todo_status_' ~ todo.id) }}">
                                     <label for="status-{{ todo.id }}" class="block text-sm font-medium text-gray-700">
                                         Status
                                     </label>
                                     <div class="flex items-center gap-2">
                                         <select name="status" id="status-{{ todo.id }}" class="w-full p-2 border rounded-md focus:ring focus:ring-indigo-300">
-                                            {% for status in ['pending', 'in_progress', 'completed', 'paused', 'review'] %}
-                                                <option value="{{ status }}" {% if todo.status == status %}selected{% endif %}>
-                                                    {{ status|title }}
-                                                </option>
+                                            <option selected disabled>{{ ('project.todo_status.' ~ todo.status)|trans }}</option>
+                                            {% for status in todo.destinations %}
+                                                <option value="{{ status }}">{{ ('profile_workspace.columns.' ~ status)|trans }}</option>
                                             {% endfor %}
                                         </select>
-                                        <button type="submit" class="bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700">
+                                        <button type="submit" {% if not todo.destinations %}disabled{% endif %} class="bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700">
                                             ✓
                                         </button>
                                     </div>

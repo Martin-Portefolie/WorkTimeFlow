@@ -1,0 +1,24 @@
+framework:
+    html_sanitizer:
+        sanitizers:
+            editor:
+                max_input_length: 200000
+                allowed_link_schemes: ['https', 'http']
+                allow_elements:
+                    p: []
+                    br: []
+                    h2: []
+                    h3: []
+                    strong: []
+                    em: []
+                    s: []
+                    u: []
+                    ul: []
+                    ol: ['start']
+                    li: []
+                    blockquote: []
+                    hr: []
+                    pre: []
+                    code: ['class']
+                    a: ['href']
+                    img: ['data-attachment', 'alt']

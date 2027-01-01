@@ -1,0 +1,43 @@
+<div class="mt-4 overflow-x-auto" data-gui--profile-gui-target="week" data-url="{{ path('profile_time_panel') }}"
+     data-date="{{ selectedDate }}" data-current-week="{{ currentWeek ? 'true' : 'false' }}"
+     data-testid="profile-week" data-error="{{ 'profile_workspace.week_failed'|trans }}">
+    {% set control = 'rounded border border-zinc-300 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950' %}
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+        <label for="profile-week-date">{{ 'profile_workspace.choose_date'|trans }}</label>
+        <input id="profile-week-date" type="date" required min="0001-01-01" max="9999-12-31"
+               class="{{ control }}" value="{{ selectedDate }}" data-testid="profile-week-date"
+               data-action="change->gui--profile-gui#navigateWeek">
+        {% for action, targetDate in {previous_week: previousWeek, today: '', next_week: nextWeek} %}
+            <button type="button" class="{{ control }} hover:border-purple-500"
+                    id="profile-week-{{ action }}" data-testid="profile-week-{{ action }}" value="{{ targetDate }}"
+                    data-action="click->gui--profile-gui#navigateWeek">
+                {{ ('profile_workspace.' ~ action)|trans }}
+            </button>
+        {% endfor %}
+    </div>
+    <p role="alert" class="mb-2 text-red-600 empty:hidden"></p>
+    <table class="w-full whitespace-nowrap text-center text-xs">
+        <caption class="pb-3 text-left font-semibold">{{ 'profile_workspace.week'|trans }} {{ week }} · {{ year }}</caption>
+        <thead class="bg-zinc-100 dark:bg-zinc-950">
+            <tr>
+                <th scope="col" class="p-3 text-left">{{ 'profile_workspace.todo_name'|trans }}</th>
+                {% for date in days|keys %}<th scope="col" class="p-2 {{ date == selectedDate ? 'bg-purple-100 dark:bg-purple-900' : '' }}">{{ date|date('d/m') }}</th>{% endfor %}
+                <th scope="col" class="p-3">{{ 'profile_workspace.total'|trans }}</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {% for row in timeRows %}
+                {% include 'gui/profile/_time_row.html.twig' with {row: row, todo: row.todo} only %}
+            {% else %}
+                <tr><td colspan="9" class="p-4 text-left whitespace-normal">{{ 'profile_workspace.empty_week'|trans }}</td></tr>
+            {% endfor %}
+        </tbody>
+        <tfoot class="border-t border-zinc-300 font-bold dark:border-zinc-700">
+            <tr>
+                <th scope="row" class="p-3 text-left">{{ 'profile_workspace.total'|trans }}</th>
+                {% for minutes in days %}<td class="p-2">{{ '%d:%02d'|format(minutes // 60, minutes % 60) }}</td>{% endfor %}
+                <td class="p-3 text-emerald-700 dark:text-emerald-400" data-week-minutes="{{ weeklyMinutes }}">{{ '%d:%02d'|format(weeklyMinutes // 60, weeklyMinutes % 60) }}</td>
+            </tr>
+        </tfoot>
+    </table>
+</div>

@@ -13,6 +13,7 @@ use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Validator\Constraints as Assert;
 
 class TodoType extends AbstractType
 {
@@ -20,6 +21,7 @@ class TodoType extends AbstractType
     {
         $builder
             ->add('name', TextType::class, [
+                'constraints' => [new Assert\NotBlank(), new Assert\Length(max: 255)],
                 'label' => 'Todo Name',
                 'attr' => ['class' => 'form-control'],
             ])
@@ -30,20 +32,20 @@ class TodoType extends AbstractType
                 'attr' => ['class' => 'form-control'],
             ])
             ->add('dateStart', DateType::class, [
+                'constraints' => [new Assert\NotNull()],
                 'widget' => 'single_text',
                 'label' => 'Start Date',
                 'attr' => ['class' => 'form-control'],
             ])
             ->add('dateEnd', DateType::class, [
+                'constraints' => [new Assert\NotNull(), new Assert\GreaterThanOrEqual(propertyPath: 'parent.data.dateStart')],
                 'widget' => 'single_text',
                 'label' => 'End Date',
                 'attr' => ['class' => 'form-control'],
             ])
             ->add('status', ChoiceType::class, [
-                'choices' => array_combine(
-                    array_map(fn ($status) => $status->getLabel(), TodoStatus::cases()),
-                    TodoStatus::cases()
-                ),
+                'choices' => [TodoStatus::BACKLOG, TodoStatus::PENDING, TodoStatus::IN_PROGRESS],
+                'choice_label' => static fn (TodoStatus $status) => 'project.todo_status.'.$status->value,
                 'label' => 'Status',
                 'attr' => ['class' => 'form-control'],
             ])
@@ -51,12 +53,17 @@ class TodoType extends AbstractType
                 'label' => 'Create Todo',
                 'attr' => ['class' => 'btn btn-primary'],
             ]);
+
+        if ($options['backlog']) {
+            $builder->remove('project')->remove('status')->remove('dateStart')->remove('dateEnd');
+        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
             'data_class' => Todo::class,
+            'backlog' => false,
         ]);
     }
 }

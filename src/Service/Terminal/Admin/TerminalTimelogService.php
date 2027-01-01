@@ -8,6 +8,7 @@ use App\Repository\TodoRepository;
 use App\Repository\UserRepository;
 use App\Service\Terminal\TerminalStateService;
 use App\Service\UserProjectService;
+use App\Service\TimelogWriter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 
@@ -30,6 +31,7 @@ final class TerminalTimelogService
         private readonly EntityManagerInterface $entityManager,
         private readonly TerminalStateService $state,
         private readonly Security $security,
+        private readonly TimelogWriter $writer,
     ) {
     }
 
@@ -80,9 +82,7 @@ final class TerminalTimelogService
         }
         try {
             $log = new Timelog();
-            $this->apply($log, $flags);
-            $this->entityManager->persist($log);
-            $this->entityManager->flush();
+            $this->saveNewLog($log, $flags);
             return $this->details($log, 'Timelog created');
         } catch (\InvalidArgumentException $exception) {
             return $this->error($exception->getMessage());
@@ -102,8 +102,7 @@ final class TerminalTimelogService
             $date = isset($flags['date']) ? $this->date($flags['date']) : $log->getDate();
             $minutes = isset($flags['minutes']) ? $this->integer($flags['minutes'], 'minutes', 1, 1440) : $log->getTotalMinutes();
             $description = isset($flags['description']) ? $this->description($flags['description']) : $log->getDescription();
-            $log->setDate($date)->setTotalMinutes($minutes)->setDescription($description);
-            $this->entityManager->flush();
+            $this->writer->save($log, $minutes, $date, $description);
             return $this->details($log, 'Timelog updated');
         } catch (\InvalidArgumentException $exception) {
             return $this->error($exception->getMessage());
@@ -180,7 +179,7 @@ final class TerminalTimelogService
         return $this->add($data);
     }
 
-    private function apply(Timelog $log, array $data): void
+    private function saveNewLog(Timelog $log, array $data): void
     {
         if (array_diff(array_keys($data), array_keys(self::STEPS)) !== []) {
             throw new \InvalidArgumentException('Use --user, --todo, --date, --minutes and --description.');
@@ -193,7 +192,8 @@ final class TerminalTimelogService
         $date = $this->date($data['date'] ?? '');
         $minutes = $this->integer($data['minutes'] ?? '', 'minutes', 1, 1440);
         $description = $this->description($data['description'] ?? '');
-        $log->setUser($user)->setTodo($todo)->setDate($date)->setTotalMinutes($minutes)->setDescription($description);
+        $log->setUser($user)->setTodo($todo);
+        $this->writer->save($log, $minutes, $date, $description);
     }
 
     private function find(array $arguments): Timelog

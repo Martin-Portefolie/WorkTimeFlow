@@ -41,12 +41,12 @@
                                     </div>
                                     <div>
                                         <label class="block text-sm font-medium text-dark">{{ 'todo_management.index.dateStart'|trans }}</label>
-                                        <input type="date" name="dateStart" value="{{ todo.dateStart|date('Y-m-d') }}"
+                                        <input type="date" name="dateStart" value="{{ todo.dateStart ? todo.dateStart|date('Y-m-d') : '' }}"
                                                class="mt-1 block w-full px-4 py-2 border border-grey-300 rounded-md shadow-sm focus:outline-none">
                                     </div>
                                     <div>
                                         <label class="block text-sm font-medium text-dark">{{ 'todo_management.index.dateEnd'|trans }}</label>
-                                        <input type="date" name="dateEnd" value="{{ todo.dateEnd|date('Y-m-d') }}"
+                                        <input type="date" name="dateEnd" value="{{ todo.dateEnd ? todo.dateEnd|date('Y-m-d') : '' }}"
                                                class="mt-1 block w-full px-4 py-2 border border-grey-300 rounded-md shadow-sm focus:outline-none">
                                     </div>
                                     <div>

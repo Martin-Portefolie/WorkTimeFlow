@@ -10,3 +10,11 @@ drivers/
 public/assets/
 public/bundles/
 public/uploads/
+
+# Local process crash dumps and private workspace notes
+core
+core.[0-9]*
+AGENTS.md
+CLAUDE.md
+HANDOFF.local.md
+AgentsController.php

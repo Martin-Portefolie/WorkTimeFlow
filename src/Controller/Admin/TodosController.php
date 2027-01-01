@@ -91,8 +91,10 @@ class TodosController extends AbstractController
 
         // Update fields based on form submission
         $todo->setName($request->request->get('name'));
-        $todo->setDateStart(new \DateTime($request->request->get('dateStart')));
-        $todo->setDateEnd(new \DateTime($request->request->get('dateEnd')));
+        $start = $request->request->get('dateStart');
+        $end = $request->request->get('dateEnd');
+        $todo->setDateStart($start ? new \DateTime($start) : null);
+        $todo->setDateEnd($end ? new \DateTime($end) : null);
 
         $this->entityManager->flush();
 

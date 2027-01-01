@@ -1,0 +1,16 @@
+<tr data-testid="profile-time-todo-{{ todo.id }}" class="{{ row.active ? 'bg-emerald-50 dark:bg-emerald-950/30' : '' }}">
+    <th scope="row" class="min-w-52 max-w-sm p-3 text-left whitespace-normal">
+        <span class="block font-normal text-zinc-600 dark:text-zinc-400">{{ todo.project.name }}</span>
+        <span class="text-purple-700 dark:text-purple-300">#{{ todo.id }}</span> {{ todo.name }}
+        {% if row.active %}
+            <a class="mt-1 block font-normal text-emerald-700 underline dark:text-emerald-400"
+               href="{{ path('app_time_register') }}#time-todo-{{ todo.id }}">{{ 'profile_workspace.log_time'|trans }}</a>
+        {% endif %}
+    </th>
+    {% set total = 0 %}
+    {% for minutes in row.days %}
+        {% set total = total + minutes %}
+        <td class="p-2">{{ minutes ? '%d:%02d'|format(minutes // 60, minutes % 60) : '–' }}</td>
+    {% endfor %}
+    <td class="p-3 font-semibold">{{ '%d:%02d'|format(total // 60, total % 60) }}</td>
+</tr>

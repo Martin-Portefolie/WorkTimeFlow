@@ -1,6 +1,6 @@
 # Browser tests
 
-Panther runs real headless Chrome tests for Company, Clients, Users and Projects in Danish and English.
+Panther runs real headless Chrome tests for Company, Clients, Users, Projects and profile navigation in Danish and English.
 PHP needs `pdo_sqlite`, `curl` and `gd`; Google Chrome must be installed.
 
 From the project directory (on your host machine):

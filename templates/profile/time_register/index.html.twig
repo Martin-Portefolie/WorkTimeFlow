@@ -61,7 +61,7 @@
                     <!-- Table Body -->
                     <tbody id="todo-table-body">
                     {% for todo in todos %}
-                        {% set showTodo = false %}
+                        {% set showTodo = todo.status.isActive() and todo.assignee and todo.assignee.id == app.user.id %}
 
                         {% for day in weeklyData %}
                             {% if todo.dateStart <= day.date and todo.dateEnd >= day.date %}
@@ -79,7 +79,7 @@
 
                         {% if showTodo %}
                             {% set row_total = 0 %}
-                            <tr data-todo-id="{{ todo.id }}" class="border-b">
+                            <tr id="time-todo-{{ todo.id }}" data-todo-id="{{ todo.id }}" class="border-b target:bg-emerald-500/10">
                                 <!-- Todo Name -->
                                 <td class="py-3 px-4 text-sm bg-gray-50">
                                     <a href="#" class="text-dark hover:underline">{{ todo.name }}</a>
@@ -98,6 +98,7 @@
 
                                         {% set row_total = row_total + day_total %}
                                         <input type="time"
+                                               {% if todo.assignee and todo.assignee.id != app.user.id %}disabled title="{{ 'profile_workspace.time_locked'|trans }}"{% endif %}
                                                name="time_{{ day.date|date('Ymd') }}_{{ todo.id }}"
                                                value="{% if day_total > 0 %}{{ '%02d:%02d'|format((day_total / 60)|round(0, 'floor'), day_total % 60) }}{% else %}00:00{% endif %}"
                                                data-todo-id="{{ todo.id }}"

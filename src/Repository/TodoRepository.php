@@ -5,6 +5,7 @@ namespace App\Repository;
 use App\Entity\Todo;
 use App\Entity\Project;
 use App\Entity\User;
+use App\Enum\TodoStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -42,16 +43,61 @@ class TodoRepository extends ServiceEntityRepository
         return $queryBuilder->getQuery()->getResult();
     }
 
+    public function findAccessibleById(User $user, int $id): ?Todo
+    {
+        return $this->accessibleQuery($user)
+            ->andWhere('todo.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
     /** @return Todo[] */
     public function findAccessibleToUser(User $user): array
     {
+        return $this->accessibleQuery($user)->getQuery()->getResult();
+    }
+
+    public function findForTimeRegistration(User $user): array
+    {
+        return $this->accessibleQuery($user)
+            ->andWhere('todo.status != :backlog')
+            ->setParameter('backlog', TodoStatus::BACKLOG->value)
+            ->getQuery()->getResult();
+    }
+
+    /** @return Todo[] */
+    public function findActiveForUser(User $user): array
+    {
+        return $this->accessibleQuery($user)
+            ->addSelect('project')
+            ->andWhere('todo.assignee = :user')
+            ->andWhere('todo.status IN (:active)')
+            ->setParameter('active', array_column(TodoStatus::ACTIVE, 'value'))
+            ->orderBy('todo.id', 'ASC')
+            ->getQuery()->getResult();
+    }
+
+    public function hasRecordedTime(Todo $todo): bool
+    {
+        return null !== $this->createQueryBuilder('todo')
+            ->select('todo.id')
+            ->join('todo.timelogs', 'timelog')
+            ->where('todo = :todo')->setParameter('todo', $todo)
+            ->andWhere('timelog.totalMinutes != 0')
+            ->setMaxResults(1)
+            ->getQuery()->getOneOrNullResult();
+    }
+
+    private function accessibleQuery(User $user): \Doctrine\ORM\QueryBuilder
+    {
         return $this->createQueryBuilder('todo')
+            ->leftJoin('todo.assignee', 'assignee')->addSelect('assignee')
             ->join('todo.project', 'project')
             ->join('project.teams', 'team')
-            ->where('team IN (:teams)')
-            ->setParameter('teams', $user->getTeams())
-            ->getQuery()
-            ->getResult();
+            ->where(':user MEMBER OF team.users')
+            ->setParameter('user', $user)
+            ->distinct();
     }
 
     /**

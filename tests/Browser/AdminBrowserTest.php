@@ -107,6 +107,146 @@ final class AdminBrowserTest extends PantherTestCase
     }
 
     #[DataProvider('locales')]
+    public function testProfileDashboardOpensMyProjectAndCurrentWeek(string $locale): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $user = $entityManager->getRepository(User::class)->findOneBy(['email' => 'panther@example.test']);
+        $team = $entityManager->find(\App\Entity\Team::class, $this->teamId);
+        $project = $entityManager->find(Project::class, $this->activeProjectId);
+        $team->addUser($user);
+        $project->addTeam($team);
+        $project->getTodos()->first()->setStatus(\App\Enum\TodoStatus::PENDING)->moveTo(\App\Enum\TodoStatus::IN_PROGRESS, $user);
+        $backlog = (new \App\Entity\Todo())->setName('Unclaimed task')->setStatus(\App\Enum\TodoStatus::BACKLOG);
+        $project->addTodo($backlog);
+        $entityManager->persist($backlog);
+        $entityManager->flush();
+
+        $this->login($locale);
+        $this->browser->request('GET', '/' . $locale . '/profile/?date=2021-01-01');
+        $this->browser->waitForVisibility('[data-testid="profile-week"][data-date="2021-01-01"]');
+        $this->browser->executeScript('window.pantherPageMarker = "same-document";');
+        $this->click('[data-testid="profile-nav-dashboard"]');
+        $greeting = $locale === 'da' ? 'God arbejdsdag, Panther' : 'Have a good day, Panther';
+        $this->browser->waitForElementToContain('[data-testid="profile-greeting"]', $greeting);
+        self::assertSame('1', $this->browser->executeScript('return document.querySelector("[data-testid=profile-metric-active_todos]").textContent;'));
+        $this->click('[data-testid="profile-dashboard-project-' . $this->activeProjectId . '"]');
+        $this->browser->waitForVisibility('[data-testid="test-board"]');
+        self::assertSame((string) $this->activeProjectId, $this->value('[data-testid="test-project"]'));
+        $columns = '[data-testid="profile-kanban-columns"]';
+        $myColumn = $columns . ' [data-mine]:not([hidden])';
+        $card = '[data-testid="test-todo-' . $backlog->getId() . '"]';
+        $this->browser->waitForVisibility($myColumn);
+        self::assertSame(5, count($this->browser->getWebDriver()->findElements(
+            WebDriverBy::cssSelector($columns . ' > [data-status]:not([hidden])')
+        )));
+        $this->click('[data-testid="test-status-backlog"] ' . $card . ' [data-claim]');
+        $this->browser->waitForVisibility($myColumn . ' ' . $card);
+        $this->browser->waitForElementToContain($myColumn . ' [data-gui--project-board-target="columnCount"]', '2');
+        $this->click('[data-testid="profile-nav-dashboard"]');
+        $this->browser->waitForElementToContain('[data-testid="profile-metric-active_todos"]', '2');
+        $this->click('[data-testid="profile-dashboard-time"]');
+        $this->browser->waitForVisibility('[data-testid="profile-week"][data-current-week="true"]');
+        self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
+    }
+
+    #[DataProvider('locales')]
+    public function testKanbanStartsWithAllAccessibleProjects(string $locale): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $user = $entityManager->getRepository(User::class)->findOneBy(['email' => 'panther@example.test']);
+        $team = $entityManager->find(\App\Entity\Team::class, $this->teamId);
+        $team->addUser($user);
+        $website = $entityManager->find(Project::class, $this->activeProjectId);
+        $website->addTeam($team);
+        $portal = (new Project())->setName('Portal')->setClient($website->getClient())
+            ->setDeadline(new \DateTime('+1 month'))->addTeam($team);
+        $portalTask = (new \App\Entity\Todo())->setName('Portal task');
+        $portal->addTodo($portalTask);
+        $website->getTodos()->first()->moveTo(\App\Enum\TodoStatus::IN_PROGRESS, $user);
+        $portalTask->moveTo(\App\Enum\TodoStatus::IN_PROGRESS, $user);
+        $entityManager->persist($portal);
+        $entityManager->persist($portalTask);
+        $entityManager->flush();
+
+        $this->login($locale);
+        $this->browser->request('GET', '/' . $locale . '/profile/');
+        $this->click('[data-testid="profile-nav-kanban"]');
+        $filter = '[data-testid="test-project"]';
+        $mine = '[data-testid="profile-kanban-mine"]';
+        $portalCard = $mine . ' [data-testid="test-todo-' . $portalTask->getId() . '"]';
+        $this->browser->waitForVisibility($portalCard . ' [data-project-label]');
+        $this->browser->executeScript('window.pantherPageMarker = "same-document";');
+        $this->click('[data-testid="todo-details-' . $portalTask->getId() . '"]');
+        $this->browser->waitForVisibility('[data-testid="todo_details_description-editor"] [contenteditable="true"]');
+        $this->browser->waitForVisibility('[data-testid="todo-details-content"] .dropzone-container');
+        $this->click('[data-testid="todo-details-close"]');
+        $this->browser->waitForInvisibility('[data-testid="todo-details-dialog"]');
+        self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
+        self::assertSame('', $this->value($filter));
+        $this->browser->waitForElementToContain($mine, 'Browser task');
+        $this->select($filter, (string) $website->getId());
+        self::assertFalse($this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($portalCard))->isDisplayed());
+        $this->select($filter, '');
+        $this->browser->waitForVisibility($portalCard);
+        $this->click('[data-testid="test-new-todo"]');
+        $projectChoice = '[data-testid="new-todo-project"]';
+        self::assertSame('', $this->value($projectChoice));
+        $this->select($projectChoice, (string) $portal->getId());
+        $this->fill('[data-testid="new-todo-name"]', 'New portal task');
+        $this->click('[data-testid="new-todo-save"]');
+        $this->browser->waitForElementToContain('[data-testid="test-status-backlog"] [data-project-id="' . $portal->getId() . '"]', 'New portal task');
+        self::assertSame('', $this->value($filter));
+    }
+
+    #[DataProvider('locales')]
+    public function testProfileNavigationKeepsTerminalDraftOnSamePage(string $locale): void
+    {
+        $this->login($locale);
+        $this->browser->request('GET', '/' . $locale . '/profile/');
+        $this->browser->waitForVisibility('[data-testid="profile-panel-dashboard"]');
+        $this->browser->executeScript('window.pantherPageMarker = "same-document";');
+        $toggle = '[data-testid="profile-terminal-toggle"]';
+        $command = '[data-testid="profile-command"]';
+        $modifier = $this->browser->executeScript('return navigator.platform.startsWith("Mac") ? "CMD" : "CTRL";');
+        $this->browser->waitForElementToContain($toggle . ' kbd:first-of-type', $modifier);
+        $this->browser->waitForElementToContain($toggle . ' kbd:last-of-type', '.');
+        $this->click($toggle . '[aria-expanded="false"]');
+        $this->browser->waitForVisibility($command . ':focus');
+        self::assertSame([$modifier === 'CMD' ? '⌘' : 'Ctrl', '.'], $this->browser->executeScript(
+            'return Array.from(document.querySelectorAll("[data-testid=profile-terminal-shortcut] kbd"), key => key.textContent);'
+        ));
+        self::assertTrue($this->browser->executeScript(
+            'return document.querySelector("[data-testid=profile-terminal]").offsetWidth === document.documentElement.clientWidth;'
+        ));
+        $this->browser->wait()->until(fn () => $this->browser->executeScript(<<<'JS'
+            const terminal = document.querySelector('[data-testid="profile-terminal"]').getBoundingClientRect();
+            const expand = document.querySelector('[data-testid="terminal-fullscreen-toggle"]').getBoundingClientRect();
+            const content = document.querySelector('[data-testid="profile-content"]');
+            return terminal.height <= window.innerHeight * 0.55 + 2
+                && content.getBoundingClientRect().top >= terminal.bottom && !content.inert
+                && Math.abs(terminal.right - expand.right) < 16 && Math.abs(terminal.bottom - expand.bottom) < 16;
+            JS));
+        $this->fill($command, 'draft');
+
+        foreach (['kanban', 'time', 'account', 'dashboard'] as $section) {
+            $navigation = '[data-testid="profile-nav-' . $section . '"]';
+            $this->click($navigation);
+            $this->browser->waitForVisibility($navigation . '[aria-current="page"]');
+            $this->browser->waitForVisibility('[data-testid="profile-panel-' . $section . '"]');
+            $this->browser->waitForInvisibility($command);
+            $this->click($toggle . '[aria-expanded="false"]');
+            $this->browser->waitForVisibility($command . ':focus');
+            self::assertSame('draft', $this->value($command));
+        }
+
+        $this->browser->getWebDriver()->findElement(WebDriverBy::cssSelector($command))->sendKeys(WebDriverKeys::ESCAPE);
+        $this->browser->waitForVisibility($toggle . '[aria-expanded="false"]:focus');
+        $this->click($toggle);
+        self::assertSame('draft', $this->value($command));
+        self::assertSame('same-document', $this->browser->executeScript('return window.pantherPageMarker;'));
+    }
+
+    #[DataProvider('locales')]
     public function testInlineUsersAndCreation(string $locale): void
     {
         $this->login($locale);

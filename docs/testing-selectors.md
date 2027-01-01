@@ -132,3 +132,26 @@ cannot set the time (no rate or rate 0).
 Project deadlines are editable directly in each row. `project-overdue` marks an
 active project whose saved deadline is before today; archived projects do not show
 this warning. Category buttons are purple, editing accents amber, and Save green.
+
+## Profile workspace
+
+| Control | CSS selector |
+| --- | --- |
+| Navigation (dashboard, kanban, time, account) | `[data-testid="profile-nav-{section}"]` |
+| Corresponding panel | `[data-testid="profile-panel-{section}"]` |
+| Terminal tab | `[data-testid="profile-terminal-toggle"]` |
+| Command input | `[data-testid="profile-command"]` |
+| Close terminal | `[data-testid="profile-terminal-close"]` |
+| Dashboard greeting | `[data-testid="profile-greeting"]` |
+| Dashboard totals (projects, active_todos, this_week) | `[data-testid="profile-metric-{metric}"]` |
+| Open a project board | `[data-testid="profile-dashboard-project-{id}"]` |
+| Open Todo details | `[data-testid="todo-details-{id}"]` |
+| Details dialog and close | `[data-testid="todo-details-dialog"]`, `[data-testid="todo-details-close"]` |
+| Description | `[data-testid="todo_details_description-editor"] [contenteditable]` |
+| Attachment input | `[data-testid="todo-attachments"]` |
+| Kanban columns | `[data-testid="profile-kanban-columns"]` |
+| My active column | `[data-testid="profile-kanban-mine"]` |
+| Kanban project filter (empty value shows all projects) | `[data-testid="test-project"]` |
+| Project for a new Todo | `[data-testid="new-todo-project"]` |
+| Claim an available Todo | `[data-testid="test-todo-{id}"] [data-claim]` |
+| Open the current week | `[data-testid="profile-dashboard-time"]` |

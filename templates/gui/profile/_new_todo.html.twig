@@ -1,0 +1,15 @@
+{% set field = {class: 'mt-1 w-full border border-zinc-300 bg-white p-2 dark:border-zinc-700 dark:bg-black'} %}
+{{ form_start(form, {attr: {
+    id: 'board-create-todo',
+    class: 'space-y-4 [&_ul]:text-sm [&_ul]:text-red-600 dark:[&_ul]:text-red-400',
+    'data-testid': 'board-create-todo',
+    'data-turbo': 'false',
+    'data-action': 'submit->gui--project-board#createTodo'
+}}) }}
+    {{ form_errors(form) }}
+    {{ form_row(form.name, {label: 'profile_workspace.todo_name', attr: field|merge({maxlength: 255, 'data-testid': 'new-todo-name'})}) }}
+    <div class="flex justify-end gap-2">
+        <button type="button" class="border border-zinc-400 px-3 py-2" data-action="click->gui--project-board#cancelCreate">{{ 'profile_workspace.cancel'|trans }}</button>
+        {{ form_widget(form.save, {label: 'profile_workspace.add_backlog', attr: {class: 'bg-emerald-700 px-3 py-2 text-white disabled:opacity-50', 'data-testid': 'new-todo-save'}}) }}
+    </div>
+{{ form_end(form) }}

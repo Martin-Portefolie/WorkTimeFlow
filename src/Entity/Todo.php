@@ -20,14 +20,18 @@ class Todo
     #[ORM\Column(length: 255)]
     private ?string $name = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
     private ?\DateTimeInterface $dateStart = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
     private ?\DateTimeInterface $dateEnd = null;
 
     #[ORM\ManyToOne(inversedBy: 'todos')]
     private ?Project $project = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?User $assignee = null;
 
     /**
      * @var Collection<int, Timelog>
@@ -65,7 +69,7 @@ class Todo
         return $this->dateStart;
     }
 
-    public function setDateStart(\DateTimeInterface $dateStart): static
+    public function setDateStart(?\DateTimeInterface $dateStart): static
     {
         $this->dateStart = $dateStart;
 
@@ -77,7 +81,7 @@ class Todo
         return $this->dateEnd;
     }
 
-    public function setDateEnd(\DateTimeInterface $dateEnd): static
+    public function setDateEnd(?\DateTimeInterface $dateEnd): static
     {
         $this->dateEnd = $dateEnd;
 
@@ -129,6 +133,76 @@ class Todo
     public function getStatus(): TodoStatus
     {
         return $this->status;
+    }
+
+    public function getAssignee(): ?User
+    {
+        return $this->assignee;
+    }
+
+    public function boardColumn(User $viewer): string
+    {
+        // Mine and Team are two views of the same stored status.
+        if ($this->status->isActive()) {
+            if ($this->assignee === null) {
+                return TodoStatus::PENDING->value;
+            }
+            return $this->assignee === $viewer ? TodoStatus::IN_PROGRESS->value : 'team';
+        }
+
+        // Keep historical pauses visible without rewriting them as Pending.
+        return $this->status === TodoStatus::PAUSED ? TodoStatus::PENDING->value : $this->status->value;
+    }
+
+    public function isWorkedOnByAnother(User $user): bool
+    {
+        return $this->status->isActive() && $this->assignee !== null && $this->assignee !== $user;
+    }
+
+    /** @return list<string> Board destinations used by both the UI and the write endpoint. */
+    public function availableMoves(User $actor): array
+    {
+        if ($this->isWorkedOnByAnother($actor)) {
+            return [];
+        }
+
+        // Existing active cards without an owner must be claimed before advancing.
+        if ($this->status->isActive() && $this->assignee === null) {
+            return ['in progress', 'pending', 'backlog'];
+        }
+
+        return match ($this->status) {
+            TodoStatus::BACKLOG => ['in progress'],
+            TodoStatus::PREPARING => ['backlog', 'pending'],
+            TodoStatus::PENDING, TodoStatus::PAUSED => ['backlog', 'in progress'],
+            TodoStatus::IN_PROGRESS => ['pending', 'backlog', 'review'],
+            TodoStatus::REVIEW => ['in progress'],
+            TodoStatus::REVIEWING => ['pending', 'review', 'completed'],
+            TodoStatus::COMPLETED => ['in progress'],
+        };
+    }
+
+    public function moveTo(TodoStatus $status, User $actor): void
+    {
+        if ($this->isWorkedOnByAnother($actor)) {
+            throw new \DomainException('already_taken');
+        }
+        if (!in_array($status->value, $this->availableMoves($actor), true)) {
+            throw new \DomainException('invalid_move');
+        }
+
+        if ($status === TodoStatus::IN_PROGRESS) {
+            // Remember which step the owner picked up, including across page reloads.
+            $status = match ($this->status) {
+                TodoStatus::BACKLOG => TodoStatus::PREPARING,
+                TodoStatus::REVIEW => TodoStatus::REVIEWING,
+                default => TodoStatus::IN_PROGRESS,
+            };
+            $this->assignee = $actor;
+        } elseif ($status === TodoStatus::PENDING || $status === TodoStatus::BACKLOG) {
+            $this->assignee = null;
+        }
+        $this->status = $status;
     }
 
     public function setStatus(TodoStatus $status): self

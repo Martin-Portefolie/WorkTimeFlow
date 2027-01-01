@@ -50,6 +50,7 @@ final class StatusController extends AbstractController
                 'id' => $todo[0]->getId(),
                 'name' => $todo[0]->getName(),
                 'status' => $todo[0]->getStatus()->value,
+                'destinations' => $todo[0]->availableMoves($user),
                 'project_id' => $todo[0]->getProject()->getId(),
                 'project_name' => $todo[0]->getProject()->getName(),
                 'totalMinutesLogged' => $todo['totalMinutesLogged'] ?? 0, // Ensure this is always available
@@ -88,43 +89,11 @@ final class StatusController extends AbstractController
         ]);
     }
 
-    #[Route('/todo/update-status/{id}', name: 'update_todo_status', methods: ['POST'])]
-    public function updateTodoStatus(int $id, Request $request): Response
-    {
-        $user = $this->getUser();
-        if (!$user) {
-            return $this->json(['error' => 'User not logged in'], 403);
-        }
-
-        $todo = $this->entityManager->getRepository(Todo::class)->find($id);
-        if (!$todo || !$todo->getProject()->getTeams()->exists(fn ($key, $team) => $user->getTeams()->contains($team))) {
-            return $this->json(['error' => 'Unauthorized access'], 403);
-        }
-
-        $status = $request->request->get('status');
-        if (!in_array($status, ['pending', 'in_progress', 'completed', 'paused', 'review'])) {
-            return $this->json(['error' => 'Invalid status'], 400);
-        }
-
-        // Convert the string status from the request to an Enum
-        $statusString = $request->request->get('status');
-        $statusEnum = TodoStatus::tryFrom($statusString);
-
-        if (!$statusEnum) {
-            return $this->json(['error' => 'Invalid status'], 400);
-        }
-
-        $todo->setStatus($statusEnum);
-        $this->entityManager->flush();
-
-        return $this->redirectToRoute('app_status');
-    }
-
     #[Route('/todo/new', name: 'new_todo')]
     public function newTodo(Request $request): Response
     {
         $user = $this->getUser();
-        if (!$user) {
+        if (!$user instanceof User) {
             return $this->json(['error' => 'User not logged in'], 403);
         }
 
@@ -133,11 +102,15 @@ final class StatusController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            if (!$this->userProjectService->canUserAccessTodo($user, $todo)) {
+                throw $this->createAccessDeniedException();
+            }
+            if ($todo->getStatus() === TodoStatus::IN_PROGRESS) {
+                $todo->moveTo(TodoStatus::IN_PROGRESS, $user);
+            }
             $this->entityManager->persist($todo);
             $this->entityManager->flush();
 
-            #TODO SHOULD BE TURNED BACK, however we dont use the status for now.
-            #return new RedirectResponse($this->generateUrl('app_status'));
             return new RedirectResponse($this->generateUrl('app_time_register'));
         }
 
@@ -190,7 +163,7 @@ final class StatusController extends AbstractController
             $todoStart = $todo->getDateStart();
             $todoEnd = $todo->getDateEnd();
 
-            if ($todoEnd < $todoStart) {
+            if (!$todoStart || !$todoEnd || $todoEnd < $todoStart) {
                 continue;
             }
 

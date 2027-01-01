@@ -1,0 +1,84 @@
+<section
+    id="profile-terminal" hidden data-testid="profile-terminal"
+    data-gui--profile-terminal-target="drawer"
+    class="shrink-0 overflow-hidden border-b border-zinc-800 bg-[#0f172a] font-mono text-slate-200"
+    role="region"
+    aria-label="{{ 'profile_terminal.title'|trans }}"
+    data-controller="terminal--terminal"
+    data-grid-unavailable="{{ 'grid_navigation.unavailable'|trans }}"
+    data-action="keydown.esc->gui--profile-terminal#close keydown->terminal--terminal#hotkeys"
+    data-terminal--terminal-allowlist-value='[]'
+>
+    <div class="flex min-h-[140px] max-h-[55vh] items-stretch">
+        <div class="flex min-w-0 flex-1 flex-col" data-terminal-main>
+            <div class="flex shrink-0 items-center justify-end border-b border-zinc-800/80 px-2 py-1">
+                <span class="mr-auto px-2 text-xs font-bold text-teal-300">&gt;_ {{ 'profile_terminal.tab'|trans }}</span>
+                <button type="button" data-testid="profile-terminal-close" data-action="gui--profile-terminal#close"
+                        class="size-8 text-xl hover:text-white" aria-label="{{ 'profile_terminal.leave'|trans }}">×</button>
+            </div>
+            <div
+                class="flex-1 space-y-2 overflow-y-auto bg-slate-950 px-4 py-3 text-xs text-zinc-400"
+                data-terminal--terminal-target="output"
+                role="log"
+                aria-live="polite"
+                aria-relevant="additions"
+                aria-atomic="false"
+            >
+                {# lines injected by Stimulus #}
+            </div>
+
+            <div class="h-px shrink-0 bg-zinc-800/80"></div>
+
+            <div class="flex shrink-0 items-center gap-2 px-4 py-3">
+                <span class="max-w-[45%] truncate text-emerald-400">
+                    ${{ app.user ? app.user.userIdentifier : 'guest' }}
+                </span>
+
+                <input
+                    type="text" id="profile-command" data-testid="profile-command" aria-label="{{ 'profile_terminal.title'|trans }}"
+                    placeholder="{{ 'profile_terminal.placeholder'|trans }}"
+                    class="min-w-0 flex-1 bg-transparent text-[15px] text-zinc-100 outline-none placeholder:text-zinc-500"
+                    autocomplete="off"
+                    data-terminal--terminal-target="input"
+                    data-action="
+                        focus->terminal--terminal#focused
+                        blur->terminal--terminal#blurred"
+                >
+            </div>
+
+            <div class="h-px shrink-0 bg-zinc-800/80"></div>
+
+            <div class="flex shrink-0 items-center gap-2 pl-4 pr-2 py-1 text-xs text-zinc-400">
+                {% set shortcutKey = 'rounded border border-zinc-600 px-2 py-1' %}
+                <div class="flex flex-wrap gap-3">
+                    <span class="inline-flex items-center gap-1.5" data-testid="profile-terminal-shortcut">
+                        <kbd class="{{ shortcutKey }}" data-gui--profile-terminal-target="shortcutModifier">Ctrl</kbd>
+                        +
+                        <kbd class="{{ shortcutKey }}"><span class="block -translate-y-[0.25em]">.</span></kbd>
+                        {{ 'profile_terminal.focus'|trans }}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <kbd class="{{ shortcutKey }}">Esc</kbd> {{ 'profile_terminal.leave'|trans }}
+                    </span>
+                </div>
+                <button type="button" data-gui--profile-terminal-target="expand" data-testid="terminal-fullscreen-toggle" aria-pressed="false"
+                        aria-label="{{ 'grid_navigation.expand'|trans }}" title="{{ 'grid_navigation.expand'|trans }}"
+                        data-expand-label="{{ 'grid_navigation.expand'|trans }}"
+                        data-restore-label="{{ 'grid_navigation.restore'|trans }}"
+                        class="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-purple-300 hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400"
+                        data-action="terminal--terminal#toggleFullscreen gui--profile-terminal#syncLayout">
+                    <span data-terminal-expand-icon aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M3 3l6 6m12-6-6 6M3 21l6-6m12 6-6-6"/>
+                        </svg>
+                    </span>
+                    <span data-terminal-close-icon aria-hidden="true" hidden>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+                            <path d="m6 6 12 12M18 6 6 18"/>
+                        </svg>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+</section>

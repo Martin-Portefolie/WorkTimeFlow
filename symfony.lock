@@ -303,6 +303,9 @@
             "templates/base.html.twig"
         ]
     },
+    "symfony/ux-dropzone": {
+        "version": "v3.9.0"
+    },
     "symfony/ux-icons": {
         "version": "3.0",
         "recipe": {

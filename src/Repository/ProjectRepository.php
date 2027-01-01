@@ -67,12 +67,62 @@ class ProjectRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    public function findAccessibleById(User $user, int $projectId): ?Project
+    {
+        return $this->createQueryBuilder('project')
+            ->distinct()
+            ->join('project.teams', 'team')
+            ->where('project.id = :projectId')->setParameter('projectId', $projectId)
+            ->andWhere(':user MEMBER OF team.users')->setParameter('user', $user)
+            ->getQuery()->getOneOrNullResult();
+    }
+
+    /** Fetch the full team roster, scoped to the viewer's accessible projects. */
+    public function boardMembers(array $projects): array
+    {
+        if (!$projects) {
+            return [];
+        }
+
+        return $this->createQueryBuilder('project')
+            ->select('project.id AS projectId, project.name AS projectName, team.id AS teamId, team.name AS teamName')
+            ->addSelect('person.id AS userId, person.username AS username')
+            ->join('project.teams', 'team')
+            ->join('team.users', 'person')
+            ->where('project IN (:projects)')->setParameter('projects', $projects)
+            ->orderBy('project.id')->addOrderBy('team.name')->addOrderBy('team.id')
+            ->addOrderBy('person.username')->addOrderBy('person.id')
+            ->getQuery()->getArrayResult();
+    }
+
+    /** @return array<int, list<string>> Team names by project ID, limited to the user's memberships. */
+    public function findTeamNamesByProjectForUser(User $user): array
+    {
+        $memberships = $this->createQueryBuilder('project')
+            ->select('project.id AS projectId, team.name AS teamName')
+            ->join('project.teams', 'team')
+            ->where(':user MEMBER OF team.users')
+            ->setParameter('user', $user)
+            ->orderBy('team.name', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        $teamNames = [];
+        foreach ($memberships as $membership) {
+            $teamNames[$membership['projectId']][] = $membership['teamName'];
+        }
+
+        return $teamNames;
+    }
+
     /**
      * Get projects where the user is assigned to a team.
      */
     public function findProjectsByUser(User $user): array
     {
         return $this->createQueryBuilder('project')
+            ->addSelect('client')
+            ->join('project.client', 'client')
             ->join('project.teams', 'team')
             ->join('team.users', 'user') // Ensure the user is part of the team
             ->where('team IN (:teams)')
