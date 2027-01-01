@@ -1,8 +1,7 @@
 # Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes and pull requests targeting `alpha-1`
-or `main`. It checks the code on the branch being built; the old workflows on
-`main` will only be replaced when the updated branch is merged there.
+`.github/workflows/ci.yml` runs on pushes and pull requests targeting `main`
+and supports manual runs. The workflow pins third-party actions to commit IDs.
 
 The `Architecture boundaries` job compares the pull request with its base and
 rejects new database query construction or execution in services/controllers,
@@ -11,7 +10,9 @@ queries, Twig owns HTML, and Stimulus owns events and DOM coordination. Existing
 findings are reported as a baseline so this check can be adopted incrementally;
 moving an old query or HTML fragment is still encouraged as separate cleanup.
 
-The job uses PHP 8.4, Composer 2 and MariaDB 11.4. It validates Composer files,
+The test job uses PHP 8.6.1, Composer 2, Symfony 8.2 and MariaDB 11.4.
+It checks platform requirements, requires MIT for each registered Symfony
+bundle and audits Composer and ImportMap packages for known advisories. It validates Composer files,
 PHP syntax, Symfony configuration, Twig templates, database migrations and PHPUnit
 tests. An empty test suite fails the build. It also builds ImportMap and Tailwind
 assets before rendering pages in the tests.
@@ -27,10 +28,14 @@ They also verify that an anonymous visitor cannot execute admin commands. These
 are Symfony HTTP tests; they do not execute browser JavaScript or validate every
 application feature.
 
-Branch protection should require both `Changelog updated` and
-`Symfony and tests (PHP 8.4)` on `alpha-1` and `main`, including administrators.
-Branches must be current with the target before merging. Changes go through pull
-requests; a separate approving reviewer is not required for this solo workflow.
+The separate [Panther suite](../../docs/browser-tests.md) exercises the admin and profile
+interfaces in Chrome against its own SQLite database. Both suites fail on
+warnings, notices and deprecations. Test mail goes to a null transport and
+queued messages stay in memory.
+
+Branch protection on `main` requires `Changelog updated` and `Symfony and tests`.
+Keep the test job name stable when upgrading PHP so GitHub can match the required check.
+The workflow also runs `Architecture boundaries`.
 
 MariaDB is an isolated GitHub Actions service with disposable credentials.
 Doctrine's test suffix changes the configured database name `worktimeflow` to
@@ -45,7 +50,11 @@ Run the checks locally after installing dependencies:
 
 ```sh
 composer validate --strict --no-check-publish
-php bin/console lint:yaml config .github --parse-tags
+composer check-platform-reqs
+php .github/scripts/check_bundle_licenses.php
+composer audit --locked
+php bin/console importmap:audit
+php bin/console lint:yaml config translations .github --parse-tags
 php bin/console lint:container --env=test
 php bin/console lint:twig templates --env=test
 php bin/phpunit --fail-on-empty-test-suite

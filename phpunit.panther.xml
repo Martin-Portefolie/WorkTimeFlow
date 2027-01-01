@@ -5,6 +5,8 @@
          failOnWarning="true" failOnNotice="true" failOnDeprecation="true"
          cacheDirectory=".phpunit.cache/panther">
     <php>
+        <ini name="display_errors" value="1"/>
+        <ini name="error_reporting" value="-1"/>
         <server name="APP_ENV" value="test" force="true"/>
         <server name="APP_DEBUG" value="1" force="true"/>
         <server name="PANTHER_APP_ENV" value="test" force="true"/>

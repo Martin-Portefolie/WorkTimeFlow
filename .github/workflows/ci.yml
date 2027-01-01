@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -47,7 +47,7 @@ jobs:
         run: python3 .github/scripts/check_changelog.py "$BASE_SHA" "$HEAD_SHA"
 
   test:
-    name: Symfony and tests (PHP 8.5.12)
+    name: Symfony and tests
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -74,14 +74,14 @@ jobs:
           --health-retries=20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
-          php-version: '8.5.12'
+          php-version: '8.6.1'
           extensions: bcmath, ctype, curl, dom, gd, iconv, intl, mbstring, pdo_mysql, pdo_sqlite, xml, xmlwriter, zip
           coverage: none
           tools: composer:v2
@@ -92,15 +92,18 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
 
-      - name: Audit dependency security
-        run: composer audit --locked
+      - name: Check platform, bundle licenses and package security
+        run: |
+          composer check-platform-reqs
+          php .github/scripts/check_bundle_licenses.php
+          composer audit --locked
 
       - name: Check PHP syntax
-        run: find src tests migrations -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find src tests migrations .github/scripts -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Validate Symfony configuration and templates
         run: |
-          php bin/console lint:yaml config .github --parse-tags
+          php bin/console lint:yaml config translations .github --parse-tags
           php bin/console lint:container
           php bin/console lint:twig templates
 
@@ -110,24 +113,25 @@ jobs:
       - name: Build frontend assets
         run: |
           php bin/console importmap:install
+          php bin/console importmap:audit
           php bin/console assets:install public
           php bin/console tailwind:build --minify
           php bin/console asset-map:compile
 
-      - name: Run tests
+      - name: Run PHPUnit against the isolated MariaDB database
         run: php bin/phpunit --fail-on-empty-test-suite
 
       - name: Install browser driver
         run: vendor/bin/bdi detect drivers
 
-      - name: Test admin GUI in Chrome
+      - name: Test admin and profile in Chrome with isolated SQLite
         env:
           PANTHER_NO_SANDBOX: '1'
         run: composer test:browser
 
       - name: Upload browser failure screenshots
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: panther-screenshots
           path: var/panther-screenshots/
