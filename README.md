@@ -23,6 +23,11 @@ WorkTimeFlow can be run either locally or on a server.
 
 ## Local Development
 
+Docker and CI use PHP 8.6.1 with Symfony 8.2. For a local checkout, run
+`composer install` and `php bin/console importmap:install` after pulling dependency
+updates. Check `composer audit --locked` and `php bin/console importmap:audit`
+before release. See the [dependency license inventory](docs/dependency-licenses.md).
+
 The recommended setup is [Docker Desktop](https://www.docker.com/products/docker-desktop/) together with Docker Compose.
 
 Optional tools that can make development easier:

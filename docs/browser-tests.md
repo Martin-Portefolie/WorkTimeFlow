@@ -1,12 +1,13 @@
 # Browser tests
 
 Panther runs real headless Chrome tests for Company, Clients, Users, Projects and profile navigation in Danish and English.
-PHP needs `pdo_sqlite`, `curl` and `gd`; Google Chrome must be installed.
+CI uses PHP 8.6.1 and PHPUnit 13.4.8. Install Google Chrome and enable `pdo_sqlite`, `curl` and `gd`.
 
 From the project directory (on your host machine):
 
 ```sh
 composer install
+php bin/console importmap:install --env=test
 vendor/bin/bdi detect drivers
 php bin/console tailwind:build --env=test
 php bin/console asset-map:compile --env=test

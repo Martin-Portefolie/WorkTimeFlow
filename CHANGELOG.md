@@ -69,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - search feature
 
 ### Changed
+- Check registered Symfony bundles for MIT licenses in CI, isolate mail and queue transports in PHPUnit and cover same-origin form protection after the Symfony upgrade.
+- Run Docker and CI on PHP 8.6.1 and refresh Symfony to 8.2.3, Tailwind CSS to 4.3.5 and TailwindBundle to 1.0.0. Pin CI actions to reviewed commits and audit frontend packages alongside Composer dependencies.
 - Group the `Rate` entity properties before its accessors, with accessors following property order.
 - Terminal fullscreen hides the focus/leave tiles so output and tables use the full width (keyboard shortcuts still work).
 - Terminal resource tables show ID and calculated columns (counts, used/remaining time, project names) in a darker read-only style; an amber editing style is prepared for upcoming in-table editing. Purple remains the selection colour.

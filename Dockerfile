@@ -1,9 +1,9 @@
-FROM dunglas/frankenphp:php8.5
+FROM dunglas/frankenphp:php8.6
 WORKDIR /app
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
 
-# Refuse base images without the October 2026 PHP security fixes.
-RUN php -r 'exit(version_compare(PHP_VERSION, "8.5.12", ">=") ? 0 : 1);'
+# Refuse base images without the PHP patch level used in CI.
+RUN php -r 'exit(version_compare(PHP_VERSION, "8.6.1", ">=") ? 0 : 1);'
 
 RUN install-php-extensions bcmath intl zip pdo_mysql opcache gd
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

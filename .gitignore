@@ -34,3 +34,6 @@ __pycache__/
 # Local process crash dumps can contain application secrets.
 /core
 /core.[0-9]*
+
+# Generated locally by Symfony 8.2 for YAML editor support.
+/config/schema.json
