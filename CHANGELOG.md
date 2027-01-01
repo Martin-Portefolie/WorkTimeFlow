@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Keep the required GitHub Actions check named `Symfony and tests` across PHP upgrades.
 - Update egulias/email-validator from 4.0.5 to 4.0.7 to address two high-severity email validation advisories.
 - Keep the single company at ID 1 and preserve its rates when repairing an existing installation with a generated company ID.
 - Shift+Tab moves backwards through terminal table cells, skipping read-only fields and saving before moving while editing. It replaces the former page-cycling shortcut; use the displayed commands to change pages.

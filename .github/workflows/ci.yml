@@ -47,7 +47,7 @@ jobs:
         run: python3 .github/scripts/check_changelog.py "$BASE_SHA" "$HEAD_SHA"
 
   test:
-    name: Symfony and tests (PHP 8.6.1)
+    name: Symfony and tests
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:

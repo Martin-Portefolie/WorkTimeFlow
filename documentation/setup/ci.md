@@ -33,8 +33,9 @@ interfaces in Chrome against its own SQLite database. Both suites fail on
 warnings, notices and deprecations. Test mail goes to a null transport and
 queued messages stay in memory.
 
-When configuring branch protection, check the job names `Changelog updated`,
-`Architecture boundaries` and `Symfony and tests (PHP 8.6.1)`.
+Branch protection on `main` requires `Changelog updated` and `Symfony and tests`.
+Keep the test job name stable when upgrading PHP so GitHub can match the required check.
+The workflow also runs `Architecture boundaries`.
 
 MariaDB is an isolated GitHub Actions service with disposable credentials.
 Doctrine's test suffix changes the configured database name `worktimeflow` to
